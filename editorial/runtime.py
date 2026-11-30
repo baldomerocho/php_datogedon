@@ -205,7 +205,7 @@ def _locked(root,args,current,day,config,private):
     try:
         cycle=cycle_context(root)
         from afternoon import select as select_guide
-        guide=select_guide(root,cycle,config)
+        guide=None if args.collect_only else select_guide(root,cycle,config)
         if guide:write(private/'guide-context.json',guide)
         if cycle.get('mode')!='news' and not guide:
             fresh=collect()['sessions']

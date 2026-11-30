@@ -102,6 +102,16 @@ class Editorial(unittest.TestCase):
 
 
 class AfternoonGuides(unittest.TestCase):
+    def test_collection_only_never_uses_reserved_guide_or_starts_writer(self):
+        from argparse import Namespace
+        args=Namespace(force=False,health=False,verify_only=False,collect_only=True)
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);write(root/'editorial-config.json',{'afternoon_guides':{'enabled':True}})
+            write(root/'private/cycle-context.json',{'mode':'experience','key':'2026-11-30:experience:1300'})
+            item={'key':'synthetic','first_event':'2026-11-30','last_event':'2026-11-30','project_key':'synthetic','source_digest':'synthetic'}
+            with patch('runtime.now',return_value=datetime(2026,11,30,13,tzinfo=TZ)),patch('afternoon.select') as select,patch('runtime.collect',return_value={'sessions':[item]}),patch('runtime.subprocess.Popen') as writer:
+                self.assertEqual(execute(root,args),0);select.assert_not_called();writer.assert_not_called()
+
     def test_reserved_guide_uses_web_without_private_collection_and_verifies_result(self):
         from argparse import Namespace
         args=Namespace(force=False,health=False,verify_only=False,collect_only=False,credentials=Path('unused'))
