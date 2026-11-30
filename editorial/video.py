@@ -225,6 +225,7 @@ def enqueue(root,post,config):
             mode=read(root/'private/cycle-context.json',{}).get('mode','news')
             branding['mode']=mode
             branding['intro_title']=branding.get('series_titles',{}).get(mode,branding.get('intro_title','Noticias de tecnología'))
+            if mode=='experience' and brief.get('series_title')=='Guías de desarrollo':branding['intro_title']='Guías de desarrollo'
     except (ValueError,OSError):
         queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'MissingBrandAsset','published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
     spec_digest=hashlib.sha256(json.dumps({'brief':digest,'tts':config['tts'],'branding':branding,'extended_video':brief['extended_video'],'article_cover_source':brief.get('article_cover_source'),'renderer_version':10},sort_keys=True).encode()).hexdigest()

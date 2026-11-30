@@ -3,7 +3,7 @@ import argparse,json,sys
 from pathlib import Path
 from runtime import WordPress,quality
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--post-id',required=True,type=int);p.add_argument('--expect',choices=['draft','future','publish'],required=True)
-p.add_argument('--kind',choices=['experience','news'],default='experience')
+p.add_argument('--kind',choices=['experience','news','guide'],default='experience')
 a=p.parse_args()
 try:
  wp=WordPress(Path.home()/'.local/share/datogedon-mcp/credentials.json');post,_=wp.get(f'posts/{a.post_id}?context=edit')

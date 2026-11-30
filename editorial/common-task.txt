@@ -41,10 +41,10 @@ publicadas/indexables; nunca al propio artículo, futuros, borradores o destinos
 repetidos. No reescribas el archivo antiguo para añadir enlaces inversos en este
 experimento. Registra target_id, ancla y razón editorial en el manifiesto privado.
 Verifica el borrador con:
-{{CHECK_POST}} --post-id ID --expect draft [--kind news SOLO para noticias]
+{{CHECK_POST}} --post-id ID --expect draft [--kind news para noticias; --kind guide para guías]
 {{LINK_CHECK}} --post-id ID
 Todos los problemas deben resolverse ANTES de publicar. No ejecutes literalmente
-los corchetes; para experiencias omite --kind news.
+los corchetes; para experiencias personales omite --kind, para guías usa --kind guide.
 Después publica el borrador usando save-post status=publish, enviando TODOS los
 campos finales (incluidos author, kind, featured_media, categorías, extracto,
 metadatos SEO y source_urls en noticias). La publicación usa la hora real del sitio.

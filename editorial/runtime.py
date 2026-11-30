@@ -76,7 +76,9 @@ class Body(HTMLParser):
 def quality(post,media,kind="experience"):
     parser=Body();parser.feed(post['content'].get('raw',post['content'].get('rendered','')))
     words=len(re.findall(r'\b[\wáéíóúñü]+\b',' '.join(parser.text),re.I));problems=[]
-    if not ((80<=words<=1600) if kind=='news' else (400<=words<=650)):problems.append('extensión fuera de rango editorial')
+    limits=(80,1600) if kind=='news' else (400,1200) if kind=='guide' else (400,650)
+    if not limits[0]<=words<=limits[1]:problems.append('extensión fuera de rango editorial')
+    if kind=='guide' and not parser.images:problems.append('guía sin imagen didáctica interior')
     thumb=media.get(post.get('featured_media'));details=(thumb or {}).get('media_details',{})
     if not thumb or thumb.get('mime_type')!='image/webp' or details.get('width')!=1200 or details.get('height')!=630 or not thumb.get('alt_text'):problems.append('miniatura o metadatos incompletos')
     size=details.get('filesize',0)
@@ -202,7 +204,10 @@ def _locked(root,args,current,day,config,private):
     status={'started_at':now().isoformat(),'runtime_release':Path(__file__).resolve().parent.name,'sources':{},'stage':'collecting'};write(root/'daily-status.json',status)
     try:
         cycle=cycle_context(root)
-        if cycle.get('mode')!='news':
+        from afternoon import select as select_guide
+        guide=select_guide(root,cycle,config)
+        if guide:write(private/'guide-context.json',guide)
+        if cycle.get('mode')!='news' and not guide:
             fresh=collect()['sessions']
             if not fresh:raise RuntimeError('La fuente local no devolvió sesiones; se conserva el archivo anterior')
             write(private/'macbook-evidence.json',{'sessions':fresh})
@@ -242,7 +247,8 @@ def _locked(root,args,current,day,config,private):
         status['stage']='writing';write(root/'daily-status.json',status)
         original_ids={p['id'] for p in before['posts']};command=shutil.which('codex')
         if not command:raise RuntimeError('Codex no está en PATH')
-        prompt=(root/('NEWS-TASK.txt' if cycle.get('mode')=='news' else 'DAILY-TASK.txt')).read_text().replace('{{CHECK_POST}}',shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py'))]))+('\nLee private/cycle-context.json: una entrada como máximo, publicación en este ciclo y fecha local de hoy; no reserves días futuros.\n' if cycle else '\nConsulta private/editorial-calendar.json; usa solo sus next_slots para nuevas entradas. No cambies fechas existentes.\n')
+        task=Path(__file__).with_name('guide-task.txt') if guide else root/('NEWS-TASK.txt' if cycle.get('mode')=='news' else 'DAILY-TASK.txt')
+        prompt=task.read_text().replace('{{CHECK_POST}}',shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py'))]))+('\nLee private/cycle-context.json: una entrada como máximo, publicación en este ciclo y fecha local de hoy; no reserves días futuros.\n' if cycle else '\nConsulta private/editorial-calendar.json; usa solo sus next_slots para nuevas entradas. No cambies fechas existentes.\n')
         prompt+='\n'+Path(__file__).with_name('common-task.txt').read_text().replace('{{CHECK_POST}}',shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py'))])).replace('{{LINK_CHECK}}',shlex.join([sys.executable,str(Path(__file__).with_name('internal_links.py'))]))
         if cycle and config.get('video',{}).get('enabled'):
             video_config=config['video'];capture=[shutil.which('node') or 'node',str(Path(__file__).with_name('capture-evidence.mjs')),'--modules-root',video_config.get('evidence_node_modules',str(Path(__file__).resolve().parent.parent/'node_modules'))]
@@ -255,7 +261,7 @@ def _locked(root,args,current,day,config,private):
         with (private/'worker.log').open('a') as log:
             os.chmod(private/'worker.log',0o600)
             evidence_dir=video_state/'evidence' if cycle and config.get('video',{}).get('enabled') else None
-            process=subprocess.Popen(writer_command(command,root,cycle.get('mode')=='news',evidence_dir),stdin=subprocess.PIPE,stdout=log,stderr=log,text=True,start_new_session=True)
+            process=subprocess.Popen(writer_command(command,root,cycle.get('mode')=='news' or bool(guide),evidence_dir),stdin=subprocess.PIPE,stdout=log,stderr=log,text=True,start_new_session=True)
             try:process.communicate(prompt,timeout=2700)
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid,signal.SIGTERM)
@@ -274,10 +280,12 @@ def _locked(root,args,current,day,config,private):
             for summary in new:
                 post=wp.get(f"posts/{summary['id']}?context=edit")[0]
                 media={post['featured_media']:wp.get(f"media/{post['featured_media']}?context=edit")[0]} if post.get('featured_media') else {}
-                check=quality(post,media,cycle['mode'])
+                check=quality(post,media,'guide' if guide else cycle['mode'])
+                if guide and not any(p.get('post_id')==post['id'] and p.get('editorial_id')==guide['editorial_id'] and p.get('cycle_key')==cycle['key'] and p.get('content_type')=='guide' for p in read(root/'queue.json')['posts']):raise RuntimeError('La guía publicada no corresponde a la reserva')
                 if post['status']!='publish' or post['date'][:10]!=day or (cycle['mode']=='news' and post['author']!=135) or check['problems'] or audit(post,catalog(wp))['problems']:raise RuntimeError('Publicación del ciclo no verificada')
         elif any(p['status']!='future' or p['date'].replace('T',' ') not in before['next_slots'] for p in new):raise RuntimeError('No se pudo verificar una nueva programación completa')
         if process.returncode or after['issues']:raise RuntimeError('El ciclo editorial no terminó correctamente')
+        if guide and not new:raise RuntimeError('La reserva didáctica no produjo una publicación verificada')
         if not new:
             reviewed=read(root/'queue.json').get('evidence_review',{}).get('reviewed_at','')
             if latest.get('status')!='no_story' or not latest.get('reason') or not reviewed or datetime.fromisoformat(reviewed)<datetime.fromisoformat(status['started_at']):raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')

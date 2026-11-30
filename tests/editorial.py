@@ -101,6 +101,59 @@ class Editorial(unittest.TestCase):
         self.assertEqual(next_slots(posts,datetime(2026,11,24,14,tzinfo=TZ),False,1),['2026-11-26 08:00:00'])
 
 
+class AfternoonGuides(unittest.TestCase):
+    def test_reserved_guide_uses_web_without_private_collection_and_verifies_result(self):
+        from argparse import Namespace
+        args=Namespace(force=False,health=False,verify_only=False,collect_only=False,credentials=Path('unused'))
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);cycle={'mode':'experience','key':'2026-11-30:experience:1300','slot':'2026-11-30T13:00:00-06:00'}
+            item={'cycle_key':cycle['key'],'slot':cycle['slot'],'editorial_id':'guide-result','title':'Verify the result','materials':['diagram'],'source_candidates':['https://docs.example.invalid/']}
+            write(root/'private/cycle-context.json',cycle);write(root/'private/afternoon-plan.json',{'items':[item]})
+            write(root/'editorial-config.json',{'afternoon_guides':{'enabled':True}});write(root/'queue.json',{'posts':[]})
+            post={'id':22,'status':'publish','date':'2026-11-30T13:05:00','featured_media':1,'categories':[1],'excerpt':{'raw':'Resumen'},'content':{'raw':'<p>'+('guía '*750)+'</p><img src="https://example.invalid/diagram.webp" alt="Flujo">'}}
+            media={'mime_type':'image/webp','alt_text':'Portada','media_details':{'width':1200,'height':630,'filesize':22000}}
+            snapshots=[{'posts':[],'issues':[]},{'posts':[{'id':22,'status':'publish','date':post['date']}],'issues':[]}]
+            class FakeWP:
+                def __init__(self,*a):pass
+                def get(self,path):return (post if path.startswith('posts/') else media if path.startswith('media/') else []),1
+            class Writer:
+                returncode=0
+                def communicate(self,prompt,timeout):
+                    assert 'guide-context.json' in prompt
+                    write(root/'queue.json',{'posts':[{'post_id':22,'editorial_id':item['editorial_id'],'cycle_key':cycle['key'],'content_type':'guide','status':'published'}]})
+            with patch('runtime.now',return_value=datetime(2026,11,30,13,tzinfo=TZ)),patch('runtime.collect') as collector,patch('runtime.WordPress',FakeWP),patch('runtime.reconcile',side_effect=snapshots),patch('runtime.shutil.which',return_value='/synthetic/codex'),patch('runtime.subprocess.Popen',return_value=Writer()) as writer,patch('internal_links.catalog',return_value=[]),patch('internal_links.audit',return_value={'problems':[]}),contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(execute(root,args),0)
+                collector.assert_not_called();self.assertIn('--search',writer.call_args.args[0])
+                self.assertEqual(read(root/'private/cycle-success'/f"{cycle['key']}.json")['post_ids'],[22])
+
+    def test_exact_slot_only_and_no_duplicate_publication(self):
+        from afternoon import select
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);cycle={'mode':'experience','key':'2026-11-30:experience:1300','slot':'2026-11-30T13:00:00-06:00'}
+            item={'cycle_key':cycle['key'],'slot':cycle['slot'],'editorial_id':'guide-result','title':'Check the result','materials':['diagram'],'source_candidates':['https://docs.example.invalid/']}
+            write(root/'private/afternoon-plan.json',{'items':[item]});write(root/'queue.json',{'posts':[]})
+            config={'afternoon_guides':{'enabled':True}}
+            self.assertEqual(select(root,cycle,config),item)
+            self.assertIsNone(select(root,dict(cycle,key='2026-11-30:experience:1500'),config))
+            self.assertIsNone(select(root,dict(cycle,mode='news'),config))
+            self.assertIsNone(select(root,cycle,{}))
+            write(root/'queue.json',{'posts':[{'editorial_id':item['editorial_id'],'status':'draft'}]})
+            self.assertEqual(select(root,cycle,config),item)
+            write(root/'queue.json',{'posts':[{'editorial_id':item['editorial_id'],'status':'published'}]})
+            with self.assertRaises(ValueError):select(root,cycle,config)
+            write(root/'queue.json',{'posts':[]});write(root/'private/afternoon-plan.json',{'items':[item,item]})
+            with self.assertRaises(ValueError):select(root,cycle,config)
+            write(root/'private/afternoon-plan.json',{'items':[dict(item,slot='2026-12-01T13:00:00-06:00')]})
+            with self.assertRaises(ValueError):select(root,cycle,config)
+
+    def test_guide_requires_interior_image_separate_from_cover(self):
+        post={'content':{'raw':'<p>'+('guía '*750)+'</p>'},'featured_media':1,'categories':[1],'excerpt':{'raw':'Resumen'}}
+        media={1:{'mime_type':'image/webp','alt_text':'Portada','media_details':{'width':1200,'height':630,'filesize':22000}}}
+        self.assertIn('guía sin imagen didáctica interior',quality(post,media,'guide')['problems'])
+        post['content']['raw']+='<figure><img src="https://example.invalid/diagram.webp" alt="Estados de una tarea"></figure>'
+        self.assertEqual(quality(post,media,'guide')['problems'],[])
+        self.assertIn('extensión fuera de rango editorial',quality(post,media,'experience')['problems'])
+
 class Cycles(unittest.TestCase):
     def test_independent_windows_and_no_missed_burst(self):
         from cycles import due

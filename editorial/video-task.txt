@@ -52,7 +52,8 @@ El MP4 maestro conserva la voz y, solo en noticias, el identificador sonoro; no 
 de fondo. La música complementaria se selecciona después
 en TikTok según el plan de distribución. No agregues efectos ni despedida hablada extra.
 Incluye series_title="Noticias de tecnología" para noticias o "Experiencias con IA"
-para relatos personales; el título del tema va en los gráficos de contenido.
+para relatos personales o "Guías de desarrollo" para guías didácticas;
+el título del tema va en los gráficos de contenido.
 
 PRIORIDAD DEL GUION: enseñar una idea completa, no resumir que algo se cambió.
 Para experiencias, concreta el síntoma y el comportamiento inicial, la decisión

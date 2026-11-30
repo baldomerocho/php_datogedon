@@ -1,0 +1,66 @@
+Ejecuta la reserva didáctica autorizada de private/guide-context.json para este
+ciclo de la tarde. Lee editorial-config.json, queue.json, private/cycle-context.json
+y private/internal-link-catalog.json. Una guía como máximo, sobre el tema reservado.
+No leas sesiones privadas: esta es una guía educativa, no un relato histórico.
+No la redactes como vivencia personal ni atribuyas pruebas, decisiones o revisión
+al humano sin evidencia. Usa voz editorial directa. No uses el autor 135 ni la
+etiqueta Noticias. Por compatibilidad del servidor usa kind="experience", pero
+registra content_type="guide" en la cola y el manifiesto. No presentes la guía
+como experiencia con IA ni inventes un asistente/modelo participante.
+
+Usa el editorial_id estable de la reserva; busca duplicados en WordPress y en
+el catálogo. Lee completos los artículos parecidos y encuentra un alcance nuevo;
+si ya existe la misma solución, bloquea con motivo en vez de publicar una copia.
+No cambies las fechas de entradas existentes. Reutiliza un borrador de esta guía.
+Las source_candidates son puntos de partida, NO referencias ya verificadas.
+Investiga documentación primaria vigente mediante búsqueda web y comprueba versión,
+alcance y fechas. Las noticias no se reciclan como anuncios nuevos.
+
+CONTENIDO Y MATERIAL DIDÁCTICO OBLIGATORIO:
+- Explica el problema, cuándo aplicar la solución, requisitos, pasos concretos,
+  por qué funcionan y cómo comprobar el resultado. Añade fallos comunes y límites
+  relevantes. Orientación 500–900 palabras, sin relleno ni cuota obligatoria.
+- Incluye AL MENOS UNA imagen didáctica interior, distinta de la portada: diagrama
+  original o captura real que explique el mecanismo. Objetivo 1–2, con texto
+  legible en móvil, alt descriptivo y pie que explique qué observar.
+- Para capturas usa páginas públicas/documentación/repositorios de las fuentes;
+  local solo si hay un recurso autorizado, relevante y sanitizado. Nunca captures
+  cuentas personales ni uses imágenes inventadas como prueba. Guarda procedencia,
+  URL, fecha, crédito, contexto y permiso/licencia cuando corresponda en manifiesto.
+  Si no hay captura reutilizable, crea un diagrama propio contrastado, sin simular
+  una interfaz real. No copies imágenes por el mero hecho de que estén en Internet.
+- Sube imágenes interiores con datogedon/upload-thumbnail usando editorial_id
+  distinto por recurso (ID-guia-figura-1); admite PNG/WebP. Inserta su URL remota
+  con figure/img/figcaption y crédito enlazado cuando sea de terceros. Usa medidas
+  intrínsecas, loading="lazy" y archivos optimizados. No enlaces rutas locales.
+- Muestra un ejemplo mínimo o secuencia de pasos reproducibles. Etiqueta como
+  ilustrativo el ejemplo nuevo; no afirmes que fue ejecutado si no lo comprobaste.
+  No ejecutes cambios destructivos, pagos ni pruebas sobre proyectos reales para
+  ilustrar un artículo. Usa datos sintéticos y carpetas temporales si hace falta.
+- Cierra con una lista breve de fuentes primarias enlazadas. Referencia la fuente
+  junto a una afirmación cuando su atribución sea especialmente importante.
+- Si el costo cambia la decisión, consulta precios oficiales en este ciclo y
+  muestra moneda, unidad, fecha, límites, impuestos/región si aplica y supuestos
+  del cálculo. Separa precio publicado de estimación. No inventes tarifas ni
+  fuerces una tabla de precios para un tema que no lo necesita; no contrates nada.
+- Video externo solo si añade una demostración pertinente: comprueba autor y
+  disponibilidad, enlaza el original o usa embed oficial. No copies ni descargues
+  material ajeno. No prometas un video propio largo todavía inexistente.
+
+Guarda private/editorial/<editorial_id>/manifest.json con fuentes consultadas,
+materiales, pasos/verificaciones, limitaciones, precios si aplican, autor y tema.
+Verifica el borrador Y el publicado con {{CHECK_POST}} --post-id ID --expect
+draft|publish --kind guide (sustituye draft|publish por el estado correspondiente),
+además del verificador de enlaces. El cuerpo necesita su imagen didáctica antes
+de publicar, no solamente la miniatura.
+En las instrucciones comunes posteriores, para ESTA guía conserva --kind guide
+en check-post; save-post usa kind="experience" por compatibilidad del servidor.
+Guarda en queue.json/posts post_id, editorial_id, cycle_key, content_type="guide",
+estado y fecha reales. El proceso padre confirma el resultado antes de consumir
+la reserva. No marques una guía como publicada sin confirmación remota.
+Si faltan fuentes/materiales o falla una herramienta, conserva el borrador y
+registra status="blocked" y reason; no maquilles el fallo con no_story.
+
+Prepara también el breve video según las instrucciones posteriores, a partir del
+artículo público; para esta guía usa series_title="Guías de desarrollo", fecha
+de revisión de la guía, sin fingir un anuncio ni una experiencia histórica.

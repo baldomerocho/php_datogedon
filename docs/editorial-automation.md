@@ -245,3 +245,39 @@ que habían fallado, sin generar nuevamente las voces. El registro de uso TTS se
 escribe antes de codificar para conservarlo si falla una comprobación posterior.
 Las guías con `youtube-publication.json` confirmado no se renderizan de nuevo en
 la misma carpeta; las revisiones tienen su propia salida.
+
+
+### Reservas didácticas de la tarde
+
+Los ciclos existentes de 13, 15 y 18 pueden seleccionar una guía reservada en el
+estado privado `private/afternoon-plan.json`, cuando `afternoon_guides.enabled`
+está activo en la configuración. Cada elemento contiene `cycle_key`, `slot` con
+zona horaria, `editorial_id`, título, alcance, materiales y fuentes candidatas.
+Solo se selecciona la coincidencia exacta; no hay ráfagas para horarios vencidos.
+Fuera de las reservas se conserva el flujo anterior de experiencias. Mantener
+`publication_schedule.catch_up=true` mientras se necesiten las tres ventanas.
+
+El runtime entrega `private/guide-context.json` y usa `guide-task.txt`, con búsqueda
+web habilitada y sin recolectar ni leer sesiones privadas. Las guías usan voz
+educativa, sin inventar vivencias o intervención humana. La API actual recibe
+`kind=experience` por compatibilidad; la cola identifica `content_type=guide`,
+el autor de noticias queda excluido y el video muestra «Guías de desarrollo».
+No se añade una nueva taxonomía automáticamente ni se cambian rutas del sitio.
+
+Una reserva es un encargo, no un post ya escrito ni programado en WordPress.
+La fuente de publicación es la cola conciliada con WordPress. Un borrador conserva
+su identidad; una identidad ya publicada/programada detiene el ciclo para evitar
+duplicados. Los fallos mantienen el horario y requieren revisión, sin reintento
+ciego. Las referencias candidatas se comprueban durante la redacción.
+
+Cada guía requiere pasos, criterio de comprobación, fuentes y al menos una imagen
+interior con alt, además de la portada. Objetivo 1–2 recursos que enseñen, legibles
+en móvil. Diagramas propios y capturas públicas atribuidas; créditos no sustituyen
+licencias. Se pueden subir figuras con upload-thumbnail y claves independientes.
+Los precios se consultan en fuentes oficiales el mismo día, con moneda, unidad,
+fecha y supuestos. Videos externos solo si aportan una demostración pertinente;
+los videos propios largos no son obligatorios ni se prometen si no existen.
+`check-post.py --kind guide` acepta 400–1200 palabras y verifica imagen interior;
+la revisión editorial comprueba utilidad, derechos, pasos, fuentes y precios.
+El padre vuelve a verificar la publicación y su correspondencia con la reserva.
+La generación y distribución del corto continúan en el flujo autorizado existente.
