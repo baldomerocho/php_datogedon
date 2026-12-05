@@ -205,6 +205,14 @@ class Cycles(unittest.TestCase):
         intervals=definitions['com.datogedon.social-publisher']['StartCalendarInterval']
         self.assertEqual([x['Hour'] for x in intervals],list(range(6,18)))
         self.assertTrue(all(x['Minute']==12 for x in intervals))
+    def test_reload_waits_for_launchd_removal_before_bootstrap(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('installer',Path(__file__).resolve().parents[1]/'editorial/install-mac.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+        from types import SimpleNamespace
+        sequence=[SimpleNamespace(returncode=0),SimpleNamespace(returncode=0),SimpleNamespace(returncode=1),SimpleNamespace(returncode=0)]
+        with patch.object(m.subprocess,'run',side_effect=sequence) as run,patch.object(m.time,'sleep') as sleep:
+            m.reload_agent(Path('/synthetic/agent.plist'),'synthetic.agent')
+            self.assertEqual(run.call_args_list[-1].args[0][1],'bootstrap');sleep.assert_called_once()
     def test_success_is_per_cycle_not_per_day(self):
         from runtime import success_path
         with tempfile.TemporaryDirectory() as directory:

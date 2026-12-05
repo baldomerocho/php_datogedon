@@ -1,5 +1,5 @@
 """Install the tested editorial source and Mac LaunchAgents; no credentials are copied."""
-import argparse,datetime,json,os,plistlib,re,shutil,subprocess,sys
+import argparse,datetime,json,os,plistlib,re,shutil,subprocess,sys,time
 from pathlib import Path
 from runtime import read,write
 from cycles import HOURS
@@ -27,6 +27,16 @@ def social_plists(root,python,base,node):
         result.append((label,definition))
     return result
 
+def reload_agent(path,label):
+    target=f'gui/{os.getuid()}/{label}'
+    subprocess.run(['launchctl','bootout',target],capture_output=True)
+    # bootout can return before launchd has removed the old service.
+    for attempt in range(30):
+        if subprocess.run(['launchctl','print',target],capture_output=True).returncode!=0:break
+        time.sleep(.1)
+    else:raise RuntimeError('LaunchAgent is still stopping: '+label)
+    subprocess.run(['launchctl','bootstrap',f'gui/{os.getuid()}',str(path)],check=True)
+
 def main():
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--state-dir',type=Path,required=True);p.add_argument('--sha',required=True);a=p.parse_args()
     if sys.platform!='darwin':p.error('macOS required')
@@ -50,18 +60,16 @@ def main():
     for label,hours,mode,health in definitions:
         path=Path.home()/'Library/LaunchAgents'/(label+'.plist')
         if path.exists():shutil.copy2(path,backup/path.name)
-        subprocess.run(['launchctl','bootout',f'gui/{os.getuid()}/{label}'],capture_output=True)
         path.write_bytes(plistlib.dumps(plist(label,root,sys.executable,base/'current/cycles.py',hours,mode,health)))
         subprocess.run(['plutil','-lint',str(path)],check=True,capture_output=True)
-        subprocess.run(['launchctl','bootstrap',f'gui/{os.getuid()}',str(path)],check=True)
+        reload_agent(path,label)
     if config.get('video',{}).get('distribution',{}).get('enabled'):
         node=shutil.which('node')
         if not node:raise RuntimeError('Node is required for the browser relay')
         for label,definition in social_plists(root,sys.executable,base,node):
             path=Path.home()/'Library/LaunchAgents'/(label+'.plist')
             if path.exists():shutil.copy2(path,backup/path.name)
-            subprocess.run(['launchctl','bootout',f'gui/{os.getuid()}/{label}'],capture_output=True)
             path.write_bytes(plistlib.dumps(definition));subprocess.run(['plutil','-lint',str(path)],check=True,capture_output=True)
-            subprocess.run(['launchctl','bootstrap',f'gui/{os.getuid()}',str(path)],check=True)
+            reload_agent(path,label)
     print(json.dumps({'installed_sha':sha,'host':'macbook','experience_hours':HOURS['experience'],'news_hours':HOURS['news'],'news_author':135,'backup':str(backup)}))
 if __name__=='__main__':main()
