@@ -38,7 +38,8 @@ Modelo/asistente solo con evidencia y cuando aporte contexto; no ocupan el lugar
 de la explicación. La prueba local no es éxito en producción.
 
 El lector debe entender qué ocurrió, por qué funcionó la solución y qué resultado
-se obtuvo. La experiencia se cuenta en tercera persona; no asigna tareas al lector. Conserva la historia como hilo conductor,
+se obtuvo. Conserva la voz narrativa del blog sin asignar tareas al lector.
+Mantén la historia como hilo conductor,
 concentrada en los momentos que cambiaron la solución; elimina intercambios y
 cronología que no expliquen una decisión. Aumenta profundidad, no jerga ni relleno.
 Organiza el artículo con subtítulos específicos del caso, sin imponer una plantilla
