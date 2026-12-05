@@ -102,3 +102,12 @@ Mezcla antes de compresión/master−16LUFS y verifica el AAC. Ident/outro no di
 toques de listas. color destacado teal#0E7C7B, con base gris/plateada.
 En el motorRemotion compartido, ListItem.tsx provee la misma dirección visual,
 con su propio assetsonoro; el render debe conservar Audio o exportarlo como stem.
+
+## Subtítulos comunes — 5dic2026
+La referencia esLaravelRust: frases de hasta6palabras y resaltado de palabra
+activa. Color#79DED3 soloen subtítulos, sobre tarjeta#0c0d0f/234alpha, ArialBold43,
+área segura izquierda84/derecha150/top1448. El teal gráfico#0E7C7B no cambia.
+RemotionusaAnimatedCaptions; el generadordiario pintael mismotratamientoporframe
+con video_captions.py. Usa tiempos medidos de cada fragmentoTTS y distribuye palabras
+dentrodelgrupo; no afirma alineaciónASRindividual. Los SRT exportados conservan
+las mismas frases y palabras. Los archivos y publicaciones existentes se preservan.

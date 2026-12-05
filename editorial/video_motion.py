@@ -80,13 +80,14 @@ def frame(base,items,time):
         result.paste(resized,position,resized)
     return result
 
-def encode(output,scenes,visuals,data=None):
+def encode(output,scenes,visuals,data=None,captions=None):
     from PIL import Image
     from video_finish import VOICE_ENCODE_FILTER
+    from video_captions import draw as draw_captions
     count=sum(s['frame_count'] for s in scenes)
     command=['ffmpeg','-hide_banner','-loglevel','error','-y','-f','rawvideo','-pixel_format','rgb24',
              '-video_size','1080x1920','-framerate','30','-i','pipe:0','-i','narration-mastered.wav',
-             '-vf','subtitles=captions.ass,format=yuv420p','-frames:v',str(count),
+             '-vf','format=yuv420p','-frames:v',str(count),
              '-c:v','libx264','-preset','veryfast','-crf','21','-af',VOICE_ENCODE_FILTER,'-c:a','aac','-b:a','160k',
              '-ar','48000','-movflags','+faststart','video.mp4']
     process=subprocess.Popen(command,cwd=output,stdin=subprocess.PIPE,stderr=subprocess.PIPE)
@@ -105,6 +106,9 @@ def encode(output,scenes,visuals,data=None):
                     ImageDraw.Draw(animated).line((90,1350,x,1350),fill='#fafafa',width=4)
                     pixels=animated.tobytes()
                 else:pixels=frame(base,items,time).tobytes() if time<PROFILE['settled_after_seconds'] else settled
+                if captions:
+                    rendered=Image.frombytes('RGB',image.size,pixels)
+                    pixels=draw_captions(rendered,captions,scene['start']+time).tobytes()
                 process.stdin.write(pixels)
         process.stdin.close();process.stdin=None
         _,error=process.communicate(timeout=120)

@@ -166,6 +166,29 @@ class AfternoonGuides(unittest.TestCase):
         post['content']['raw']='<p>'+('caso '*1300)+'</p>'
         self.assertIn('extensión fuera de rango editorial',quality(post,media,'experience')['problems'])
 
+class AnimatedCaptionTiming(unittest.TestCase):
+    def test_six_word_phrases_preserve_all_words_and_chunk_boundaries(self):
+        from video_captions import cues,active_word
+        text='Uno dos tres cuatro cinco seis siete ocho nueve diez'
+        result=cues([{'start':2,'end':7,'text':text}])
+        self.assertEqual(' '.join(c['text'] for c in result),text)
+        self.assertEqual([len(c['text'].split()) for c in result],[6,4])
+        self.assertEqual((result[0]['start'],result[-1]['end']),(2,7))
+        self.assertEqual(result[0]['end'],result[1]['start'])
+        self.assertEqual(active_word(result[0],2),0)
+        self.assertEqual(active_word(result[0],4.9),5)
+        self.assertIsNone(active_word(result[0],5))
+    def test_active_word_has_high_contrast_even_over_light_footage(self):
+        from video_captions import STYLE
+        def rgb(value):return [int(value[i:i+2],16) for i in (1,3,5)]
+        def luminance(values):
+            def linear(v):
+                v=v/255;return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
+            return sum(w*linear(v) for w,v in zip([.2126,.7152,.0722],values))
+        surface=[v*(234/255)+255*(21/255) for v in rgb(STYLE['background'])]
+        contrast=(luminance(rgb(STYLE['highlight']))+.05)/(luminance(surface)+.05)
+        self.assertGreaterEqual(contrast,7)
+
 class ListPlacementAudio(unittest.TestCase):
     def test_only_actual_list_items_create_frame_aligned_cues(self):
         from video_motion import placement_cues
