@@ -183,6 +183,23 @@ def cycle_changes(before,after,queue,cycle):
     owned={int(p['post_id']) for p in queue['posts'] if p.get('cycle_key')==cycle.get('key') and previous.get(p['post_id'])=='draft'}
     return [p for p in after if p['id'] not in previous or p['id'] in owned and p['status']=='publish']
 
+def verify_no_story(queue,latest,cycle,since):
+    """Accept current keyed reviews and legacy flat reviews, never stale/blocked work."""
+    record=latest.get('editorial') if isinstance(latest.get('editorial'),dict) and latest['editorial'].get('status')=='no_story' else latest
+    reviews=queue.get('evidence_review',{})
+    if not isinstance(reviews,dict):raise RuntimeError('Falta revisión verificable del ciclo')
+    key=cycle.get('key');keyed=key in reviews if key else False
+    evidence=reviews[key] if keyed else reviews
+    if not isinstance(evidence,dict) or record.get('status')!='no_story' or not record.get('reason'):
+        raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')
+    if evidence.get('status','no_story')!='no_story':raise RuntimeError('Una revisión bloqueada no equivale a no_story')
+    for item in [record,evidence]:
+        if key and item.get('cycle_key',key)!=key:raise RuntimeError('La revisión pertenece a otro ciclo')
+        try:
+            if datetime.fromisoformat(item['reviewed_at'])<datetime.fromisoformat(since):raise ValueError('stale')
+        except (KeyError,TypeError,ValueError):raise RuntimeError('La revisión no es nueva ni verificable') from None
+    return record
+
 def resume_media(root,args,config,success):
     from media_pipeline import distribute,problems
     status={'started_at':now().isoformat(),'runtime_release':Path(__file__).resolve().parent.name,'stage':'resuming_media','article_status':'already_verified','verified_post_ids':success['post_ids']}
@@ -315,8 +332,7 @@ def _locked(root,args,current,day,config,private):
                 from editorial_policy import desk_problems
                 problems=desk_problems(read(private/'news-review.json'),no_story=True,since=status['started_at'])
                 if problems:raise RuntimeError('; '.join(problems))
-            reviewed=read(root/'queue.json').get('evidence_review',{}).get('reviewed_at','')
-            if latest.get('status')!='no_story' or not latest.get('reason') or not reviewed or datetime.fromisoformat(reviewed)<datetime.fromisoformat(status['started_at']):raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')
+            status['editorial']=verify_no_story(read(root/'queue.json'),latest,cycle,status['started_at'])
         from media_pipeline import distribute,problems
         status.update(distribute(root,wp,new,config,cycle,bool(guide)))
         pending=problems(status)

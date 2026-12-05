@@ -59,3 +59,8 @@ Registra scheduled en daily-status.json/editorial por compatibilidad incluso si 
 estado final es published. No publiques sin imagen, verificación o evidencia.
 Si falla una herramienta, conserva borrador, ID y bloqueo. Resumen final breve en
 español, sin prompts, secretos ni datos privados.
+
+Contrato no_story: guarda el mismo objeto {cycle_key,status:"no_story",reason,
+reviewed_at} en queue.json/evidence_review[cycle_key] y daily-status.json/editorial.
+Usa el cycle_key vigente y reviewed_at ISO con zona posterior al inicio de esta
+ejecución. Los errores de herramientas son blocked; no los conviertas en no_story.

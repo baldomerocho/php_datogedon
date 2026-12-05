@@ -909,4 +909,16 @@ class PublishingRecovery(unittest.TestCase):
         health=module.plist('health',Path('/synthetic'),'/python',Path('/cycles'),[7,8],health=True)
         self.assertEqual([x['Minute'] for x in news['StartCalendarInterval']],[0,0]);self.assertEqual([x['Minute'] for x in health['StartCalendarInterval']],[5,5])
 
+class NoStoryContract(unittest.TestCase):
+    def test_current_keyed_and_legacy_flat_reviews_are_verified(self):
+        from runtime import verify_no_story
+        key='2026-12-05:news:0900';review={'cycle_key':key,'status':'no_story','reason':'No extraordinary event after reviewing sources.','reviewed_at':'2026-12-05T09:37:00-06:00'}
+        for queue,status in [({'evidence_review':{key:review}},{'editorial':review}),({'evidence_review':review},review)]:
+            self.assertEqual(verify_no_story(queue,status,{'key':key},'2026-12-05T15:35:00+00:00'),review)
+    def test_stale_wrong_cycle_and_blocked_reviews_are_not_success(self):
+        from runtime import verify_no_story
+        key='2026-12-05:news:0900';review={'cycle_key':key,'status':'no_story','reason':'Sources reviewed','reviewed_at':'2026-12-05T09:37:00-06:00'}
+        for bad in [dict(review,reviewed_at='2026-12-05T08:00:00-06:00'),dict(review,cycle_key='other'),dict(review,status='blocked'),{'reason':'Missing evidence'}]:
+            with self.subTest(bad=bad),self.assertRaises(RuntimeError):verify_no_story({'evidence_review':{key:bad}},{'editorial':review},{'key':key},'2026-12-05T15:35:00+00:00')
+
 if __name__=='__main__':unittest.main()
