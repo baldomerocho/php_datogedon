@@ -55,7 +55,7 @@ jobs:
           # The 2026 AIOSEO rewrite no longer exposes that interface.
           php /tmp/wp plugin install https://downloads.wordpress.org/plugin/table-of-contents-plus.2408.zip --activate --path=/tmp/wordpress --skip-plugins --skip-themes
           test -f /tmp/wordpress/wp-content/plugins/table-of-contents-plus/toc.php
-          php /tmp/wp theme activate datogedon-reader --path=/tmp/wordpress --quiet
+          php /tmp/wp theme activate datogedon-reader --path=/tmp/wordpress --skip-plugins
           php /tmp/wp eval-file "$PWD/tests/seed.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/home.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/toc.php" --path=/tmp/wordpress
@@ -63,7 +63,7 @@ jobs:
           php /tmp/wp eval-file "$PWD/tests/editorial-abilities.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/scripts/route-inventory.php" --path=/tmp/wordpress > /tmp/routes-before.json
           php /tmp/wp datogedon configure --owner=1 --path=/tmp/wordpress
-          if php /tmp/wp plugin is-active table-of-contents-plus --path=/tmp/wordpress; then echo "Previous TOC plugin still active"; exit 1; fi
+          if php /tmp/wp plugin is-active table-of-contents-plus --path=/tmp/wordpress --skip-plugins; then echo "Previous TOC plugin still active"; exit 1; fi
           php /tmp/wp eval-file "$PWD/tests/toc-fixture.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/comment-thread-fixture.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/scripts/route-inventory.php" --path=/tmp/wordpress > /tmp/routes-after.json
