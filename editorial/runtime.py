@@ -185,12 +185,13 @@ def cycle_changes(before,after,queue,cycle):
 
 def verify_no_story(queue,latest,cycle,since):
     """Accept current keyed reviews and legacy flat reviews, never stale/blocked work."""
+    if latest.get('status') in ['blocked','failed']:raise RuntimeError('Un fallo técnico no equivale a no_story')
     record=latest.get('editorial') if isinstance(latest.get('editorial'),dict) and latest['editorial'].get('status')=='no_story' else latest
     reviews=queue.get('evidence_review',{})
     if not isinstance(reviews,dict):raise RuntimeError('Falta revisión verificable del ciclo')
     key=cycle.get('key');keyed=key in reviews if key else False
     evidence=reviews[key] if keyed else reviews
-    if not isinstance(evidence,dict) or record.get('status')!='no_story' or not record.get('reason'):
+    if not isinstance(evidence,dict) or record.get('status')!='no_story' or not isinstance(record.get('reason'),str) or not record['reason'].strip():
         raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')
     if evidence.get('status','no_story')!='no_story':raise RuntimeError('Una revisión bloqueada no equivale a no_story')
     for item in [record,evidence]:

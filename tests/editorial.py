@@ -918,6 +918,7 @@ class NoStoryContract(unittest.TestCase):
     def test_stale_wrong_cycle_and_blocked_reviews_are_not_success(self):
         from runtime import verify_no_story
         key='2026-12-05:news:0900';review={'cycle_key':key,'status':'no_story','reason':'Sources reviewed','reviewed_at':'2026-12-05T09:37:00-06:00'}
+        with self.assertRaises(RuntimeError):verify_no_story({'evidence_review':{key:review}},{'status':'blocked','editorial':review},{'key':key},'2026-12-05T15:35:00+00:00')
         for bad in [dict(review,reviewed_at='2026-12-05T08:00:00-06:00'),dict(review,cycle_key='other'),dict(review,status='blocked'),{'reason':'Missing evidence'}]:
             with self.subTest(bad=bad),self.assertRaises(RuntimeError):verify_no_story({'evidence_review':{key:bad}},{'editorial':review},{'key':key},'2026-12-05T15:35:00+00:00')
 
