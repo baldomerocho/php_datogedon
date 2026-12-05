@@ -166,6 +166,24 @@ class AfternoonGuides(unittest.TestCase):
         post['content']['raw']='<p>'+('caso '*1300)+'</p>'
         self.assertIn('extensión fuera de rango editorial',quality(post,media,'experience')['problems'])
 
+class ListPlacementAudio(unittest.TestCase):
+    def test_only_actual_list_items_create_frame_aligned_cues(self):
+        from video_motion import placement_cues
+        scenes=[{'file':'intro.png','kind':'intro','start':0,'video_duration':1},{'file':'list.png','kind':'body','start':1,'video_duration':2},{'file':'outro.png','kind':'outro','start':3,'video_duration':1}]
+        cues=placement_cues(scenes,{'intro.png':'context','list.png':'context','outro.png':'context'},{'list.png':{'labels':['A','B']}})
+        self.assertEqual(len(cues),2);self.assertEqual([c['start'] for c in cues],[1.2,1+14/30]);self.assertTrue(all(abs(c['start']*30-round(c['start']*30))<1e-8 for c in cues))
+    def test_taps_preserve_duration_and_do_not_change_samples_outside_cue(self):
+        import wave
+        from array import array
+        from video_finish import list_placement_audio
+        with tempfile.TemporaryDirectory() as d:
+            source=Path(d)/'voice.wav';target=Path(d)/'mix.wav';samples=array('h',[1000]*24000)
+            with wave.open(str(source),'wb') as w:w.setnchannels(1);w.setsampwidth(2);w.setframerate(24000);w.writeframes(samples.tobytes())
+            _,report=list_placement_audio(source,target,[{'start':.2,'item':0}])
+            with wave.open(str(target)) as w:self.assertEqual(w.getnframes(),24000);mixed=array('h');mixed.frombytes(w.readframes(w.getnframes()))
+            changed=[i for i,(a,b) in enumerate(zip(samples,mixed)) if a!=b]
+            self.assertTrue(changed);self.assertGreaterEqual(min(changed),4800);self.assertLess(max(changed),4800+round(.105*24000));self.assertFalse(report['adds_duration'])
+
 class Cycles(unittest.TestCase):
     def test_independent_windows_and_no_missed_burst(self):
         from cycles import due

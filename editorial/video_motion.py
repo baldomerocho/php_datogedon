@@ -1,15 +1,31 @@
 """Short, staggered entrances and data emphasis; settled cards remain readable."""
 import math,subprocess
 
-PROFILE={'name':'editorial-entrances-v1','fps':30,'settled_after_seconds':1.05,
+PROFILE={'name':'editorial-entrances-v2','fps':30,'settled_after_seconds':1.15,
          'title_seconds':0.32,'panel_seconds':0.38,'music':False}
+
+def placement_delays(visual,data=None):
+    data=data or {}
+    if visual=='context':return [(6+i*8)/30 for i in range(min(3,len(data.get('labels',[None]*3))))]
+    if visual=='comparison':return [6/30,14/30]
+    if visual=='flow':return [6/30,14/30]
+    return []
+
+def placement_cues(scenes,visuals,data=None):
+    data=data or {};cues=[]
+    for scene in scenes:
+        if scene['kind'] in ('intro','outro'):continue
+        for index,delay in enumerate(placement_delays(visuals.get(scene['file']),data.get(scene['file']))):
+            if delay+.105<=scene['video_duration']:
+                cues.append({'start':scene['start']+delay,'item':index,'visual':visuals[scene['file']]})
+    return cues
 
 def progress(time,delay,duration):
     if duration<=0:raise ValueError('Animation duration must be positive')
     value=max(0.0,min(1.0,(time-delay)/duration))
     return 1-(1-value)**3
 
-def layers(image,visual,brand=False):
+def layers(image,visual,brand=False,data=None):
     from PIL import Image,ImageDraw
     background=Image.new('RGB',image.size,'#111111');draw=ImageDraw.Draw(background)
     draw.polygon([(730,0),(1080,0),(1080,1920),(940,1920)],fill='#191919')
@@ -30,11 +46,11 @@ def layers(image,visual,brand=False):
     panel,position,delay,duration,shift,pulse=items.pop()
     boxes=[]
     if visual=='metric':boxes=[((110,670,860,831),.22,True)]
-    elif visual=='comparison':boxes=[((125,645,860,810),.18,False),((125,840,860,1005),.34,False)]
+    elif visual=='comparison':boxes=[(box,delay,False) for box,delay in zip([(125,645,860,810),(125,840,860,1005)],placement_delays(visual,data))]
     elif visual=='parallel':boxes=[((135+c*178,755,281+c*178,923),.18+c*.11,False) for c in range(4)]
-    elif visual=='context':boxes=[((130,760+n*87,840,835+n*87),.16+n*.12,False) for n in range(3)]
+    elif visual=='context':boxes=[((130,760+n*87,840,835+n*87),delay,False) for n,delay in enumerate(placement_delays(visual,data))]
     elif visual=='question':boxes=[((110,875,860,975),.24,True)]
-    elif visual=='flow':boxes=[((130,770,441,941),.12,False),((525,770,836,941),.30,False)]
+    elif visual=='flow':boxes=[(box,delay,False) for box,delay in zip([(130,770,441,941),(525,770,836,941)],placement_delays(visual,data))]
     accents=[]
     for box,lag,pop in boxes:
         accent=image.crop(box).convert('RGBA')
@@ -64,7 +80,7 @@ def frame(base,items,time):
         result.paste(resized,position,resized)
     return result
 
-def encode(output,scenes,visuals):
+def encode(output,scenes,visuals,data=None):
     from PIL import Image
     from video_finish import VOICE_ENCODE_FILTER
     count=sum(s['frame_count'] for s in scenes)
@@ -78,7 +94,7 @@ def encode(output,scenes,visuals):
         for scene in scenes:
             with Image.open(output/scene['file']) as source:image=source.convert('RGB')
             news=scene.get('brand_style')=='news'
-            base,items=layers(image,visuals.get(scene['file']),'news' if news else scene['kind'] in ('intro','outro'))
+            base,items=layers(image,visuals.get(scene['file']),'news' if news else scene['kind'] in ('intro','outro'),(data or {}).get(scene['file']))
             settled=image.tobytes()
             for index in range(scene['frame_count']):
                 time=index/30
@@ -95,4 +111,4 @@ def encode(output,scenes,visuals):
         if process.returncode:raise RuntimeError('Animated video encoding failed: '+error.decode()[-1500:])
     except BaseException:
         process.kill();process.wait();raise
-    return PROFILE
+    return dict(PROFILE)

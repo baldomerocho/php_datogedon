@@ -88,6 +88,27 @@ def news_ident(source,target,start,enabled):
                    'start_seconds':start,'duration_seconds':.48,'speech_rms_ratio_max':.25,
                    'peak_dbfs_max':round(20*math.log10(.07),2),'adds_duration':False}
 
+def list_placement_audio(source,target,cues):
+    """Original soft taps at the same timestamps as the visual list entrances."""
+    if not cues:return source,{'enabled':False,'events':[]}
+    import random
+    with wave.open(str(source),'rb') as stream:
+        params=stream.getparams();rate=stream.getframerate()
+        if stream.getnchannels()!=1 or stream.getsampwidth()!=2:raise ValueError('Expected mono PCM16')
+        samples=array('h');samples.frombytes(stream.readframes(stream.getnframes()))
+    effect=[];rng=random.Random(20261205)
+    for i in range(round(.105*rate)):
+        t=i/rate;env=min(1,t/.002)*math.exp(-t*62)*min(1,(.105-t)/.015)
+        effect.append((.035*math.sin(2*math.pi*(1250*t-1900*t*t))+.0125*rng.uniform(-1,1))*env)
+    for cue in cues:
+        start=round(cue['start']*rate)
+        if start<0 or start+len(effect)>len(samples):raise ValueError('Placement cue is outside narration')
+        headroom=min((32760-abs(v))/32768 for v in samples[start:start+len(effect)])
+        gain=min(1,max(0,headroom)/max(abs(v) for v in effect))
+        for i,v in enumerate(effect):samples[start+i]+=round(v*gain*32768)
+    with wave.open(str(target),'wb') as stream:stream.setparams(params);stream.writeframes(samples.tobytes())
+    return target,{'enabled':True,'name':'list-place-v1','original_procedural_sound':True,'duration_seconds':.105,'events':cues,'adds_duration':False}
+
 def outro_timeline(scenes,config):
     timeline=[dict(scene) for scene in scenes]
     if config.get('enabled'):

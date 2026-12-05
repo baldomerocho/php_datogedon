@@ -66,7 +66,7 @@ def card(scene,index,total,brief,path):
     d.polygon([(730,0),(1080,0),(1080,1920),(940,1920)],fill='#191919')
     regular='/System/Library/Fonts/Supplemental/Arial.ttf';bold='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
     font=lambda size,b=False:ImageFont.truetype(bold if b else regular,size)
-    white='#fafafa';orange='#ff966f';muted='#bdbdbd';panel='#242424';stroke='#505050'
+    white='#fafafa';orange='#0E7C7B';muted='#bdbdbd';panel='#242424';stroke='#505050'
     def centered(text,y,size=40,color=white,b=False):
         f=font(size,b);w=d.textlength(text,font=f)
         while w>740 and size>22:size-=2;f=font(size,b);w=d.textlength(text,font=f)
@@ -124,7 +124,7 @@ def card(scene,index,total,brief,path):
 
 def render(brief,output,tts_config,branding=None):
     from gemini_tts import GeminiSpeech
-    from video_finish import branding_spec,brand_card,intro_timeline,outro_timeline,news_ident,master,verify_mastering,verify_frames
+    from video_finish import branding_spec,brand_card,intro_timeline,outro_timeline,news_ident,list_placement_audio,master,verify_mastering,verify_frames
     from extended_catalog import outro_target
     branding=branding_spec(branding)
     branding.setdefault('mode','news' if brief.get('series_title')=='Noticias de tecnología' else 'experience')
@@ -158,7 +158,12 @@ def render(brief,output,tts_config,branding=None):
     scenes=intro_timeline(scenes,branding)
     production,ident=news_ident(output/'narration.wav',output/'narration-production.wav',scenes[0]['duration'],branding['enabled'] and branding['mode']=='news')
     scenes=outro_timeline(scenes,branding)
-    audio_report=master(production,output/'narration-mastered.wav');audio_report['news_ident']=ident
+    from video_motion import placement_cues
+    visuals={f'scene-{i:02}.png':scene['visual'] for i,scene in enumerate(brief['scenes'])}
+    visual_data={f'scene-{i:02}.png':scene['visual_data'] for i,scene in enumerate(brief['scenes'])}
+    cues=placement_cues(scenes,visuals,visual_data)
+    production,placements=list_placement_audio(production,output/'narration-list-placements.wav',cues)
+    audio_report=master(production,output/'narration-mastered.wav');audio_report['news_ident']=ident;audio_report['list_placements']=placements
     srt='\n\n'.join(f"{i+1}\n{timestamp(c['start'])} --> {timestamp(c['end'])}\n{c['text']}" for i,c in enumerate(chunks))+'\n'
     (output/'subtitles.srt').write_text(srt)
     header='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&HCC111111,&HCC111111,0,0,0,0,100,100,0,0,3,13,0,2,100,180,460,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
@@ -175,7 +180,7 @@ def render(brief,output,tts_config,branding=None):
             if end>start:events.append(f"Dialogue: 0,{timestamp(start,True)},{timestamp(end,True)},{style},,0,0,0,,{text}")
     (output/'captions.ass').write_text(header+'\n'.join(events)+'\n')
     from video_motion import encode
-    motion=encode(output,scenes,{f'scene-{i:02}.png':scene['visual'] for i,scene in enumerate(brief['scenes'])})
+    motion=encode(output,scenes,visuals,visual_data);motion['list_placements']=placements
     if brief.get('article_cover'):
         from video_evidence import vertical_cover
         vertical_cover(brief,output/'cover.jpg')
@@ -184,7 +189,7 @@ def render(brief,output,tts_config,branding=None):
     audio_report=verify_mastering(audio_report,output/'video.mp4');(output/'audio-mastering.json').write_text(json.dumps(audio_report,indent=2))
     (output/'caption.txt').write_text(brief['caption']+'\n')
     digest=hashlib.sha256((output/'video.mp4').read_bytes()).hexdigest()
-    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(cursor,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-grayscale-v1','surfaces':'grayscale','accent':'#ff966f','accent_usage':'key_metric_or_comparison_only'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
+    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(cursor,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-grayscale-v1','surfaces':'grayscale','accent':'#0E7C7B','accent_usage':'key_metric_or_comparison_only'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
     manifest['branding'].update(narration_continues=True,news_ident=ident)
     manifest['extended_video']=target
     manifest['editorial']=brief.get('editorial');manifest['experiment']=brief.get('experiment')
