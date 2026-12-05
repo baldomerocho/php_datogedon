@@ -132,3 +132,19 @@ La captura debe guardarse en ~/Movies/Datogedon/review y corresponder al dato.
 Se conserva la edad REAL desde confirmación pública; 1/3/6/24h son cortes deseados,
 no una afirmación de que se midió cada hora. No habrá sondeo o análisis adicional
 por esta tarea. El coordinador guarda las observaciones válidas sin duplicarlas.
+
+Control de ganancia de TikTok (corrección5dic2026)
+Si la entrada dB pierde el signo al rellenarla, no publicar +12 en lugar de −12.
+Con la pista AÑADIDA seleccionada y su panel Volumen visible, se puede usar el
+slider nativo de dB (input[type=range] con min=-60,max=20). Aplicar el valor
+completo con el setter de HTMLInputElement.prototype.value y eventos input/change
+que propaguen a React; no escribir el signo por separado. No convertir porcentajes.
+Ejemplo solo sobre ese control, después de confirmar que corresponde a la música:
+const e=document.querySelector('input[type="range"][min="-60"][max="20"]');
+if(!e)throw Error('No está el control de dB de la pista añadida');
+Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,'-12');
+e.dispatchEvent(new Event('input',{bubbles:true}));
+e.dispatchEvent(new Event('change',{bubbles:true}));
+El textbox dB debe mostrar −12 y Guardar debe conservarlo. Mantener intacta la voz.
+Esto es interacción con el control de la interfaz; no leer estado interno, claves
+ni APIs ocultas. Para otra favorita, usar sus dB autorizados en job.json.
