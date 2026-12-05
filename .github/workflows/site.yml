@@ -54,6 +54,8 @@ jobs:
           # Historic fragment compatibility uses the legacy extract_headings API.
           # The 2026 AIOSEO rewrite no longer exposes that interface.
           php /tmp/wp plugin install https://downloads.wordpress.org/plugin/table-of-contents-plus.2408.zip --activate --path=/tmp/wordpress
+          find /tmp/wordpress/wp-content/plugins -maxdepth 2 -name "*.php"
+          php /tmp/wp plugin list --path=/tmp/wordpress --skip-plugins --skip-themes
           php /tmp/wp theme activate datogedon-reader --path=/tmp/wordpress --quiet
           php /tmp/wp eval-file "$PWD/tests/seed.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/home.php" --path=/tmp/wordpress
