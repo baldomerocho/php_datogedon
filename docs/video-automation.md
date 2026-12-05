@@ -92,3 +92,13 @@ Criterio editorial del gancho: protagonista reconocible + acción en los primero
 la entrada, con el alcance visible. Introducir la jerga después del gancho.
 La duración total del gancho puede ser mayor: no acelerar la voz para comprimir
 una explicación completa en dos segundos ni usar rumores como curiosidad.
+
+## Entradas de listas con sonido — 5dic2026
+El generador diario usa entradas por elemento, separadas por8frames (30fps),
+para listas de contexto y paneles de comparación/flujo. Solo se animan elementos
+que existen. Un toque original de105ms acompaña el mismo frame; no añade duración
+ni música. El código calcula las marcas visuales y de audio desde la misma función.
+Mezcla antes de compresión/master−16LUFS y verifica el AAC. Ident/outro no disparan
+toques de listas. color destacado teal#0E7C7B, con base gris/plateada.
+En el motorRemotion compartido, ListItem.tsx provee la misma dirección visual,
+con su propio assetsonoro; el render debe conservar Audio o exportarlo como stem.
