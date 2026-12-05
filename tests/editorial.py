@@ -162,6 +162,8 @@ class AfternoonGuides(unittest.TestCase):
         self.assertIn('guía sin imagen didáctica interior',quality(post,media,'guide')['problems'])
         post['content']['raw']+='<figure><img src="https://example.invalid/diagram.webp" alt="Estados de una tarea"></figure>'
         self.assertEqual(quality(post,media,'guide')['problems'],[])
+        self.assertEqual(quality(post,media,'experience')['problems'],[])
+        post['content']['raw']='<p>'+('caso '*1300)+'</p>'
         self.assertIn('extensión fuera de rango editorial',quality(post,media,'experience')['problems'])
 
 class Cycles(unittest.TestCase):
@@ -715,5 +717,47 @@ class VideoReference(unittest.TestCase):
         body=self.reference('<p>Original</p><h2>Fuentes</h2><p>Source</p>',short)
         body=self.reference(body,guide);self.assertIn(short,body);self.assertIn(guide,body);self.assertIn('Ver la guía completa en YouTube',body)
         self.assertEqual(self.reference(body,guide),body);self.assertTrue(body.endswith('<h2>Fuentes</h2><p>Source</p>'))
+
+class ConcreteEditorialPolicy(unittest.TestCase):
+    def sample(self):
+        from editorial_policy import article_hash
+        case={
+            'problem':'Un registro sin usuario impedía abrir el listado del panel.',
+            'change':'La vista comprueba el usuario antes de construir el enlace.',
+            'mechanism':'Al faltar la relación conserva la fila y muestra texto.',
+            'result':'La prueba local pasó con la fila huérfana y con la completa.',
+            'takeaway':'Comprueba tanto la relación ausente como la que sigue existiendo.'}
+        post={'id':9,'title':{'raw':'Un registro no debe derribar todo el panel'},'excerpt':{'raw':'Un caso concreto'},'content':{'raw':'<p>'+ ' '.join(case.values())+'</p>'}}
+        review={'version':2,'post_id':9,'article_sha256':article_hash(post),'case':case,'human_decision':'La persona fijó el alcance de la reparación y sus condiciones.','ai_decision':'El asistente eligió condicionar el enlace antes de crearlo.','verification_limit':'La observación proviene de una prueba local, no de producción.','evidence_refs':['synthetic-session:event-1'],'reader_steps':[case['change'],case['takeaway']],'artifact_kind':'steps','artifact_excerpt':case['mechanism']}
+        return post,review
+    def test_review_binds_actual_article_and_rejects_changed_copy(self):
+        from editorial_policy import review_problems
+        post,review=self.sample()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);write(root/'private/editorial-reviews/9.json',review)
+            self.assertEqual(review_problems(post,root),[])
+            post['content']['raw']+='<p>Otro resultado.</p>'
+            self.assertIn('revisión no corresponde a esta versión del artículo',review_problems(post,root))
+    def test_claims_and_steps_cannot_live_only_in_private_review(self):
+        from editorial_policy import review_problems
+        post,review=self.sample();review['case']['result']='Se arregló el incidente según una afirmación que el texto no explica.'
+        review['reader_steps']=['Este paso solo aparece en el manifiesto privado.','Este segundo tampoco se entrega al lector.']
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);write(root/'private/editorial-reviews/9.json',review);issues=review_problems(post,root)
+            self.assertTrue(any('result' in p for p in issues));self.assertIn('los pasos del lector no aparecen en el artículo',issues)
+    def test_no_story_requires_broad_fresh_review(self):
+        from editorial_policy import desk_problems
+        since='2026-12-04T06:00:00-06:00'
+        self.assertTrue(desk_problems({'reviewed_at':since,'coverage_lanes_reviewed':['frameworks']},True,since))
+        self.assertEqual(desk_problems({'reviewed_at':since,'coverage_lanes_reviewed':['ai','mobile','markets','leadership']},True,since),[])
+        self.assertTrue(desk_problems({'reviewed_at':'2026-12-03T06:00:00-06:00','coverage_lane':'ai'},False,since))
+    def test_short_case_requires_spoken_payoff_and_mechanism(self):
+        from editorial_policy import case_problems
+        post,review=self.sample();self.assertEqual(case_problems(review['case'],post['content']),[])
+        narration=post['content']['raw'].replace(review['case']['mechanism'],'')
+        self.assertTrue(any('mechanism' in p for p in case_problems(review['case'],narration)))
+        from video import validate
+        with self.assertRaisesRegex(ValueError,'mecanismo|mechanism|problem'):
+            validate({'editorial_policy_version':2,'series_title':'Experiencias con IA','scenes':[],'editorial':{}})
 
 if __name__=='__main__':unittest.main()

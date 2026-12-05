@@ -1,5 +1,19 @@
 
 PREPARACIÓN DE VIDEO PARA @datogedon:
+Para nuevos briefs añade editorial_policy_version=2. En experiencias, editorial.case
+debe incluir problem, change, mechanism, result y takeaway: frases exactas de la
+narración, al menos24caracteres cada una. No usar el titular, caption o gráficos
+para completar lo que no se explica en voz. El padre comprueba presencia y versión;
+la revisión editorial debe comprobar que las frases dicen algo concreto y verdadero.
+Un corto muestra UN incidente reconocible, UNA intervención y UNA consecuencia:
+«Al faltar el usuario, el listado fallaba; comprobarlo antes de crear el enlace
+permite conservar la fila; prueba también un usuario que sí exista». Es un ejemplo
+de enfoque, no un hecho que puedas atribuir a otra experiencia. Explica lo suficiente
+para entender por qué funciona. Deja detalles de entorno, lista de herramientas y
+cronología para el artículo cuando aporten. Una invitación al blog viene DESPUÉS
+de entregar la idea útil, indicando qué pasos/ejemplo amplía, nunca como su sustituto.
+En noticias ampliadas aplica news-desk.txt: usuarios de IA, móviles y empresas
+también son audiencia. No convertir cada tema en consejo para programadores.
 Después de publicar y verificar el artículo prepara private/video-brief-ID.json.
 Usa SOLO el artículo ya público y sus fuentes verificadas, nunca conversaciones
 ni evidencia original. No añadas afirmaciones que no estén en ese texto.

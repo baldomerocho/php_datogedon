@@ -19,6 +19,20 @@ datos reales y credenciales. No conectes al servidor retirado; archived_only no 
 actividad reciente. No presentes un trabajo histórico como realizado hoy.
 
 CRITERIO EDITORIAL PARA EXPERIENCIAS:
+La experiencia es un CASO PRÁCTICO, no una crónica de actividad de un asistente.
+Abre en las primeras dos frases con un objeto reconocible, su fallo y la consecuencia:
+qué pantalla no abría, qué dato se perdía, qué costo crecía o qué tarea no terminaba.
+Luego explica qué intervención concreta cambió ese comportamiento. No abrir con
+fecha, «durante el mantenimiento de una aplicación» o «se pidió a la IA revisar».
+Nombra la tarea antes que las herramientas. Cada abstracción (validación, resiliencia,
+contexto, arquitectura) necesita un ejemplo del caso o desaparece del texto.
+Incluye un antes/después y un apoyo útil: esquema de estados, comparación, pasos o
+ejemplo mínimo anonimizado. El apoyo debe aclarar el mecanismo, no adornar la página.
+La historia humana conserva las decisiones que cambiaron la solución; preferencias
+incidentales de entorno no merecen una sección si no explican el problema central.
+Modelo/asistente solo con evidencia y cuando aporte contexto; no ocupan el lugar
+de la explicación. La prueba local no es éxito en producción.
+
 El lector debe entender cuándo aplicar la estrategia, por qué funciona y qué
 debe comprobar en su propio entorno. Conserva la historia como hilo conductor,
 concentrada en los momentos que cambiaron la solución; elimina intercambios y
@@ -54,6 +68,23 @@ donde sea útil, sin repetirlos en cada sección ni borrar incertidumbres releva
 Si falta evidencia para explicar el mecanismo central, busca corroboración en las
 fuentes locales autorizadas; si sigue siendo insuficiente, conserva la historia
 pendiente en lugar de publicar una explicación superficial o inventada.
+
+Antes de publicar, escribe private/editorial-reviews/ID.json con version=2, post_id,
+article_sha256 (lo devuelve {{CHECK_POST}} incluso si aún falta esta revisión) y case
+con problem, change, mechanism, result y takeaway: cada campo es una frase exacta
+del artículo de al menos24caracteres. Añade human_decision, ai_decision y
+verification_limit (explicaciones concretas), evidence_refs (fichas/eventos privados
+consultados), reader_steps (2–5 pasos aplicables presentes literalmente en el texto),
+artifact_kind (diagram|code|comparison|steps) y artifact_excerpt (pasaje/caption de
+al menos24caracteres que permite localizar ese apoyo dentro del artículo).
+El archivo es privado, no se inserta en el post.
+La correspondencia de frases y hash solo comprueba integridad/completitud; tú debes
+evaluar si la explicación se entiende y si las fuentes sostienen cada afirmación.
+El verificador con --state-dir exige esta revisión en la política v2. Si cambia el
+borrador, renovar el hash y la revisión antes de publicar. Si no hay caso ni mecanismo
+documentados, dejar pendiente; si es una enseñanza general, reservarla como idea de
+guía sin inventar una experiencia ni cambiar la reserva asignada. El lector debe
+salir sabiendo qué comprobar en su caso.
 
 Prepara como máximo UNA historia en este ciclo. Orientación: 500–900 palabras;
 un caso sencillo puede ser más corto y uno complejo puede necesitar más espacio.

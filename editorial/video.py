@@ -3,6 +3,11 @@ import argparse,fcntl,hashlib,json,os,re,signal,subprocess,sys,wave
 from pathlib import Path
 
 def validate(brief):
+    if brief.get('editorial_policy_version',0)>=2 and brief.get('series_title')=='Experiencias con IA':
+        from editorial_policy import case_problems
+        narration=' '.join(c for s in brief.get('scenes',[]) for c in s.get('chunks',[]))
+        problems=case_problems(brief.get('editorial',{}).get('case'),narration)
+        if problems:raise ValueError('; '.join(problems))
     if not isinstance(brief.get('post_id'),int) or brief['post_id']<1:raise ValueError('post_id required')
     if brief.get('account')!='@datogedon':raise ValueError('Unexpected target account')
     if not 3<=len(brief.get('scenes',[]))<=8:raise ValueError('Use 3–8 scenes')

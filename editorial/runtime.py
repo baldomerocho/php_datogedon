@@ -76,7 +76,7 @@ class Body(HTMLParser):
 def quality(post,media,kind="experience"):
     parser=Body();parser.feed(post['content'].get('raw',post['content'].get('rendered','')))
     words=len(re.findall(r'\b[\wáéíóúñü]+\b',' '.join(parser.text),re.I));problems=[]
-    limits=(80,1600) if kind=='news' else (400,1200) if kind=='guide' else (400,650)
+    limits=(80,1600) if kind=='news' else (400,1200) if kind=='guide' else (350,1200)
     if not limits[0]<=words<=limits[1]:problems.append('extensión fuera de rango editorial')
     if kind=='guide' and not parser.images:problems.append('guía sin imagen didáctica interior')
     thumb=media.get(post.get('featured_media'));details=(thumb or {}).get('media_details',{})
@@ -248,8 +248,10 @@ def _locked(root,args,current,day,config,private):
         original_ids={p['id'] for p in before['posts']};command=shutil.which('codex')
         if not command:raise RuntimeError('Codex no está en PATH')
         task=Path(__file__).with_name('guide-task.txt') if guide else root/('NEWS-TASK.txt' if cycle.get('mode')=='news' else 'DAILY-TASK.txt')
-        prompt=task.read_text().replace('{{CHECK_POST}}',shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py'))]))+('\nLee private/cycle-context.json: una entrada como máximo, publicación en este ciclo y fecha local de hoy; no reserves días futuros.\n' if cycle else '\nConsulta private/editorial-calendar.json; usa solo sus next_slots para nuevas entradas. No cambies fechas existentes.\n')
-        prompt+='\n'+Path(__file__).with_name('common-task.txt').read_text().replace('{{CHECK_POST}}',shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py'))])).replace('{{LINK_CHECK}}',shlex.join([sys.executable,str(Path(__file__).with_name('internal_links.py'))]))
+        check_command=shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py')),'--state-dir',str(root)])
+        prompt=task.read_text().replace('{{CHECK_POST}}',check_command)+('\nLee private/cycle-context.json: una entrada como máximo, publicación en este ciclo y fecha local de hoy; no reserves días futuros.\n' if cycle else '\nConsulta private/editorial-calendar.json; usa solo sus next_slots para nuevas entradas. No cambies fechas existentes.\n')
+        prompt+='\n'+Path(__file__).with_name('common-task.txt').read_text().replace('{{CHECK_POST}}',check_command).replace('{{LINK_CHECK}}',shlex.join([sys.executable,str(Path(__file__).with_name('internal_links.py'))]))
+        if cycle.get('mode')=='news':prompt+='\n'+Path(__file__).with_name('news-desk.txt').read_text()
         if cycle and config.get('video',{}).get('enabled'):
             video_config=config['video'];capture=[shutil.which('node') or 'node',str(Path(__file__).with_name('capture-evidence.mjs')),'--modules-root',video_config.get('evidence_node_modules',str(Path(__file__).resolve().parent.parent/'node_modules'))]
             video_state=Path(video_config['state_dir']).expanduser()
@@ -281,12 +283,20 @@ def _locked(root,args,current,day,config,private):
                 post=wp.get(f"posts/{summary['id']}?context=edit")[0]
                 media={post['featured_media']:wp.get(f"media/{post['featured_media']}?context=edit")[0]} if post.get('featured_media') else {}
                 check=quality(post,media,'guide' if guide else cycle['mode'])
+                if config.get('editorial_policy',{}).get('version',0)>=2:
+                    from editorial_policy import review_problems,desk_problems
+                    problems=desk_problems(read(private/'news-review.json'),since=status['started_at']) if cycle['mode']=='news' else ([] if guide else review_problems(post,root))
+                    if problems:raise RuntimeError('; '.join(problems))
                 if guide and not any(p.get('post_id')==post['id'] and p.get('editorial_id')==guide['editorial_id'] and p.get('cycle_key')==cycle['key'] and p.get('content_type')=='guide' for p in read(root/'queue.json')['posts']):raise RuntimeError('La guía publicada no corresponde a la reserva')
                 if post['status']!='publish' or post['date'][:10]!=day or (cycle['mode']=='news' and post['author']!=135) or check['problems'] or audit(post,catalog(wp))['problems']:raise RuntimeError('Publicación del ciclo no verificada')
         elif any(p['status']!='future' or p['date'].replace('T',' ') not in before['next_slots'] for p in new):raise RuntimeError('No se pudo verificar una nueva programación completa')
         if process.returncode or after['issues']:raise RuntimeError('El ciclo editorial no terminó correctamente')
         if guide and not new:raise RuntimeError('La reserva didáctica no produjo una publicación verificada')
         if not new:
+            if cycle.get('mode')=='news' and config.get('editorial_policy',{}).get('version',0)>=2:
+                from editorial_policy import desk_problems
+                problems=desk_problems(read(private/'news-review.json'),no_story=True,since=status['started_at'])
+                if problems:raise RuntimeError('; '.join(problems))
             reviewed=read(root/'queue.json').get('evidence_review',{}).get('reviewed_at','')
             if latest.get('status')!='no_story' or not latest.get('reason') or not reviewed or datetime.fromisoformat(reviewed)<datetime.fromisoformat(status['started_at']):raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')
         if cycle and config.get('video',{}).get('enabled'):
@@ -295,6 +305,10 @@ def _locked(root,args,current,day,config,private):
             for summary in new:
                 try:
                     video_post=wp.get(f"posts/{summary['id']}?context=edit")[0]
+                    if config.get('editorial_policy',{}).get('version',0)>=2:
+                        brief=read(private/f"video-brief-{summary['id']}.json",{})
+                        if brief.get('editorial_policy_version')!=2:raise RuntimeError('El nuevo corto no tiene revisión editorial v2')
+                        if cycle['mode']=='experience' and not guide and brief.get('series_title')!='Experiencias con IA':raise RuntimeError('El corto de experiencia debe explicar su caso, no cambiar de formato para eludir la revisión')
                     if video_post.get('featured_media'):video_post['_video_cover_source']={'source_url':wp.get(f"media/{video_post['featured_media']}?context=edit")[0]['source_url']}
                     jobs.append(enqueue(root,video_post,config['video']))
                 except Exception as error:jobs.append({'post_id':summary['id'],'status':'failed','error':type(error).__name__})

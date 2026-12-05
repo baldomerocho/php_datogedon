@@ -4,15 +4,22 @@ from pathlib import Path
 from runtime import WordPress,quality
 p=argparse.ArgumentParser(description=__doc__);p.add_argument('--post-id',required=True,type=int);p.add_argument('--expect',choices=['draft','future','publish'],required=True)
 p.add_argument('--kind',choices=['experience','news','guide'],default='experience')
+p.add_argument('--state-dir',type=Path)
 a=p.parse_args()
 try:
  wp=WordPress(Path.home()/'.local/share/datogedon-mcp/credentials.json');post,_=wp.get(f'posts/{a.post_id}?context=edit')
  media={}
  if post.get('featured_media'):media[post['featured_media']]=wp.get(f"media/{post['featured_media']}?context=edit")[0]
  check=quality(post,media,a.kind)
+ if a.state_dir:
+  from runtime import read
+  if read(a.state_dir/'editorial-config.json',{}).get('editorial_policy',{}).get('version',0)>=2 and a.kind=='experience':
+   from editorial_policy import review_problems
+   check['problems']+=review_problems(post,a.state_dir)
  if a.kind=='news' and post.get('author')!=135:check['problems'].append('autor de noticias incorrecto')
  if post['status']!=a.expect:check['problems'].append('estado distinto del esperado')
- print(json.dumps({'post_id':a.post_id,'status':post['status'],'date':post['date'],'featured_media':post['featured_media'],**check},ensure_ascii=False))
+ from editorial_policy import article_hash
+ print(json.dumps({'post_id':a.post_id,'status':post['status'],'date':post['date'],'featured_media':post['featured_media'],'article_sha256':article_hash(post),**check},ensure_ascii=False))
  sys.exit(bool(check['problems']))
 except Exception:
  print('No se pudo verificar la entrada; no considerar completada su programación.',file=sys.stderr);sys.exit(1)

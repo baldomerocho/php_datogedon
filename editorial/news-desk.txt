@@ -1,0 +1,68 @@
+MESA DE NOTICIAS DATOGEDON — política editorial v2
+Esta ampliación sustituye cualquier criterio anterior que limite la noticia a
+programadores o exija que afecte directamente al desarrollo de aplicaciones.
+Datogedon explica tecnología, productos, negocios y las personas que toman decisiones.
+Prioridad de descubrimiento: medios y fuentes originales EN INGLÉS. Redacción
+final en español. No esperar recopilaciones hispanas ni traducirlas como fuente.
+Si el origen es asiático/europeo, consultar también el documento en su idioma;
+inglés primero no significa ignorar el origen ni convertir su traducción en corroboración.
+
+ÁREAS (coverage_lane):
+ai: modelos, agentes, productos de IA, límites reales, investigación, adopción,
+costos, infraestructura y consecuencias para usuarios/empresas, no solo APIs.
+frameworks: React/Next.js, Vue/Nuxt, Angular, Svelte, Flutter, Laravel, Django,
+Rails, .NET y ecosistemas populares. Elegir cambios importantes, no llenar con parches.
+leadership: CEOs/C-levels, decisiones de consejo, nombramientos/salidas, estrategia,
+entrevistas y conflictos documentados con consecuencia tecnológica real. Verificar
+el cargo en la fecha del hecho; no convertir la fama o un comentario aislado en noticia.
+markets: resultados, previsiones empresariales, inversiones, financiación, compras,
+OPV y bolsa de empresas tecnológicas. Distinguir capitalización, valoración privada,
+ingresos y beneficios. Cada cotización lleva fecha/hora/zona, moneda, sesión y base
+de comparación; distinguir intradía, cierre y fuera de horario. No presentar dos
+hechos simultáneos como causa/efecto ni hacer recomendaciones de compra/venta.
+mobile: Android/iOS, Apple, Google, Samsung y otros fabricantes, móviles/chips,
+soporte, precios, reparabilidad y cambios de plataforma. Aclarar regiones y condiciones;
+no suponer disponibilidad/precios en México a partir de un anuncio estadounidense.
+security_policy: ciberseguridad, privacidad, chips/nube, regulación y geopolítica
+cuando expliquen consecuencias concretas en tecnología y su uso.
+
+FUENTES PARA DESCUBRIR, NO UNA LISTA DE VERIFICACIÓN AUTOMÁTICA:
+- IA/startups/negocios: TechCrunch https://techcrunch.com/ ; The Verge
+  https://www.theverge.com/tech ; Ars Technica https://arstechnica.com/ ; VentureBeat.
+- Reportajes/investigación/contexto: WIRED https://www.wired.com/ ; MIT Technology
+  Review https://www.technologyreview.com/ ; The Information; Financial Times.
+- Empresas/bolsa/liderazgo: Reuters https://www.reuters.com/technology/ ; Bloomberg;
+  CNBC https://www.cnbc.com/technology/ ; Financial Times; Wall Street Journal.
+- Móviles: The Verge, Android Authority, Android Police, 9to5Mac, GSMArena.
+- Seguridad: BleepingComputer, The Record, KrebsOnSecurity, Ars Technica.
+- Frameworks: anuncios y repositorios oficiales; documentación, RFC y issues
+  enlazados a la versión real. Hacker News/Reddit sirven para descubrir preguntas,
+  no para afirmar hechos, consenso, demandas generales ni popularidad.
+Los sitios pueden bloquear lectura o tener paywall: registrar la limitación y
+buscar documentos accesibles. No sortearla ni fingir haber leído la investigación.
+
+CORROBORACIÓN: volver a comunicados, documentación, repositorios, entrevistas o
+transcripciones completas, informes, SEC/EDGAR e Investor Relations, estudios y
+organismos competentes. Un comunicado es fuente de lo que la empresa anuncia,
+no una prueba independiente de rendimiento. No confundir sindicación de Reuters
+en varios dominios con corroboraciones diferentes. Nunca inventar acceso a un informe.
+
+SELECCIÓN: revisar al menos cuatro áreas antes de concluir no_story. IA tiene
+prioridad, pero el ganador se elige por novedad comprobada, consecuencia, evidencia
+y claridad; evitar monopolizar las tres ventanas con el mismo proveedor/framework.
+Consultar la cola/catálogo para duplicados y cobertura reciente. La rotación es
+criterio editorial, no cuota que obligue a publicar asuntos débiles.
+En private/news-review.json añadir reviewed_at (ISO8601 con zona), coverage_lane, coverage_lanes_reviewed, format
+(news|analysis|report_explainer), discovery_language y por qué se eligió esa historia.
+También para no_story guardar coverage_lanes_reviewed, consultas/fuentes abiertas,
+limitaciones y fecha de revisión. Un fallo de búsqueda es blocked, no falta de noticias.
+
+FORMATOS: noticia = hecho nuevo; análisis = explicación original de su significado;
+reportaje explicativo = conexión de fuentes/contexto. Si otra redacción hizo la
+investigación, atribuirla: no vender la síntesis como una investigación propia,
+entrevista propia o acceso exclusivo. Un reportaje antiguo requiere un disparador
+actual para publicarse como noticia; de lo contrario se conserva como tema de fondo.
+Gancho con actor + hecho + consecuencia o contradicción comprobada. Desarrollar
+contexto, mecanismo, afectados y lo desconocido; no titulares grandilocuentes vacíos.
+En cortos, una noticia puede interesar a un usuario de teléfono o a alguien que
+sigue empresas/IA sin saber programar. La evidencia visual debe corresponder al hecho.
