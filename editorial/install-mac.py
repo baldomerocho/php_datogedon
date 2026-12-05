@@ -2,6 +2,7 @@
 import argparse,datetime,json,os,plistlib,re,shutil,subprocess,sys
 from pathlib import Path
 from runtime import read,write
+from cycles import HOURS
 
 def plist(label,root,python,script,hours,mode=None,health=False):
     args=[python,str(script),'--state-dir',str(root)]
@@ -22,7 +23,7 @@ def social_plists(root,python,base,node):
                     'EnvironmentVariables':environment,'StandardOutPath':str(root/'private'/(label+'.log')),
                     'StandardErrorPath':str(root/'private'/(label+'-error.log'))}
         if name=='browser-relay':definition.update(KeepAlive=True,ThrottleInterval=20)
-        else:definition['StartCalendarInterval']=[{'Hour':hour,'Minute':12} for hour in [6,9,11,13,15,18]]
+        else:definition['StartCalendarInterval']=[{'Hour':hour,'Minute':12} for hour in sorted(set(HOURS['news']+HOURS['experience']))]
         result.append((label,definition))
     return result
 
@@ -42,10 +43,10 @@ def main():
     previous=os.readlink(base/'current') if (base/'current').is_symlink() else None
     write(backup/'release.json',{'previous':previous,'new':sha})
     temp=base/'current-next';temp.unlink(missing_ok=True);temp.symlink_to(release);os.replace(temp,base/'current')
-    config['publication_schedule'].update(posts_per_day_catch_up=3,times_catch_up=['13:00','15:00','18:00'],posts_per_day_normal=1,times_normal=['13:00'],new_posts_policy='Una historia por ciclo; borrador verificado y publicación inmediata el mismo día. Conservar fechas existentes.')
-    config['news_schedule']={'times':['06:00','09:00','11:00'],'author':135,'timezone':'America/Guatemala','max_posts_per_cycle':1,'publish':'immediate_after_verification','host':'macbook'}
+    config['publication_schedule'].update(posts_per_day_catch_up=2,times_catch_up=['13:00','14:00'],posts_per_day_normal=2,times_normal=['13:00','14:00'],new_posts_policy='Una historia por ciclo; borrador verificado y publicación inmediata el mismo día. Conservar fechas existentes.')
+    config['news_schedule']={'times':[f'{hour:02}:00' for hour in HOURS['news']],'weekend_policy':'extraordinary_only','author':135,'timezone':'America/Guatemala','max_posts_per_cycle':1,'publish':'immediate_after_verification','host':'macbook'}
     write(root/'editorial-config.json',config)
-    definitions=[('com.datogedon.editorial-daily',[13,15,18],'experience',False),('com.datogedon.editorial-news',[6,9,11],'news',False),('com.datogedon.editorial-health',[7,10,12,14,16,19],None,True)]
+    definitions=[('com.datogedon.editorial-daily',HOURS['experience'],'experience',False),('com.datogedon.editorial-news',HOURS['news'],'news',False),('com.datogedon.editorial-health',list(range(7,19)),None,True)]
     for label,hours,mode,health in definitions:
         path=Path.home()/'Library/LaunchAgents'/(label+'.plist')
         if path.exists():shutil.copy2(path,backup/path.name)
@@ -62,5 +63,5 @@ def main():
             subprocess.run(['launchctl','bootout',f'gui/{os.getuid()}/{label}'],capture_output=True)
             path.write_bytes(plistlib.dumps(definition));subprocess.run(['plutil','-lint',str(path)],check=True,capture_output=True)
             subprocess.run(['launchctl','bootstrap',f'gui/{os.getuid()}',str(path)],check=True)
-    print(json.dumps({'installed_sha':sha,'host':'macbook','experience_hours':[13,15,18],'news_hours':[6,9,11],'news_author':135,'backup':str(backup)}))
+    print(json.dumps({'installed_sha':sha,'host':'macbook','experience_hours':HOURS['experience'],'news_hours':HOURS['news'],'news_author':135,'backup':str(backup)}))
 if __name__=='__main__':main()

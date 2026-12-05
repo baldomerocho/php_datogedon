@@ -77,3 +77,24 @@ las comprobaciones comunes antes de publicar (status="publish") en este mismo d�
 Si no hay noticia verificada, registra status="no_story", reason y reviewed_at
 nuevo en queue.json/evidence_review y daily-status.json. Una herramienta averiada
 es blocked y debe conservar el progreso, nunca simular una revisión sin noticias.
+
+REDACCIÓN CON HECHOS — 5dic2026
+Evita encadenar «X puede…», «Y puede…» como lista de promesas. Describe el hecho,
+la acción concreta, un ejemplo verificable y su límite. No convertir posibilidades
+en hechos para evitar el verbo: si algo es condicional o anunciado, indícalo de
+forma precisa una vez. Evita también frases en espejo y eslóganes simétricos
+(«Tú pides, la IA cumple», «Menos X, más Y»). Las comparaciones con datos sí aportan.
+
+FIN DE SEMANA
+Si cycle-context.json.weekend=true/news_policy=extraordinary_only, solo publicar
+hechos extraordinarios con urgencia e impacto documentados: incidente grave de
+seguridad, caída generalizada, lanzamiento mayor o cambio regulatorio inmediato.
+No completar la cuota con actualizaciones menores, rumores ni recopilaciones.
+Sin excepción verificada, registrar no_story con búsqueda fresca; un error de
+búsqueda sigue siendo bloqueo. Antes de verificar/publicar el borrador escribe en
+private/news-review.json weekend_exception={event_kind,why_now,primary_source,
+independent_source}; why_now explica alcance y urgencia (al menos40caracteres).
+Usa event_kind major_security_incident/widespread_outage/major_release/urgent_regulatory_change.
+Fuentes HTTPS de dos dominios, realmente independientes. Ejecuta check-post.py
+con --kind news --state-dir de este ciclo antes de publicar. Las acusaciones o
+política incierta siguen requiriendo revisión humana; no se exceptúan por urgencia.

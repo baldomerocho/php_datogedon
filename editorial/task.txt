@@ -109,3 +109,10 @@ para experiencias. Las bloqueadas siguen pendientes.
 Si no hay una historia viable, registra status="no_story", reason y una revisión
 nueva con reviewed_at en queue.json/evidence_review y daily-status.json. Los fallos
 técnicos son status="blocked", nunca no_story.
+
+REDACCIÓN CON HECHOS — 5dic2026
+Evita encadenar «X puede…», «Y puede…» como lista de promesas. Describe el hecho,
+la acción concreta, un ejemplo verificable y su límite. No convertir posibilidades
+en hechos para evitar el verbo: si algo es condicional o anunciado, indícalo de
+forma precisa una vez. Evita también frases en espejo y eslóganes simétricos
+(«Tú pides, la IA cumple», «Menos X, más Y»). Las comparaciones con datos sí aportan.

@@ -3,6 +3,7 @@ import hashlib,json,re
 from datetime import datetime
 from html import unescape
 from pathlib import Path
+from urllib.parse import urlsplit
 
 VERSION=2
 LANES={'ai','frameworks','leadership','markets','mobile','security_policy'}
@@ -41,7 +42,7 @@ def review_problems(post,root):
     excerpt=review.get('artifact_excerpt')
     if not isinstance(excerpt,str) or len(excerpt.strip())<24 or normalized(excerpt) not in normalized(post.get('content','')):problems.append('apoyo didáctico no localizado en el artículo')
     return problems
-def desk_problems(review,no_story=False,since=None):
+def desk_problems(review,no_story=False,since=None,weekend=False):
     if not isinstance(review,dict):return ['falta revisión de la mesa de noticias']
     if since:
         try:
@@ -51,4 +52,13 @@ def desk_problems(review,no_story=False,since=None):
         lanes=review.get('coverage_lanes_reviewed',[])
         if not isinstance(lanes,list) or any(not isinstance(l,str) for l in lanes) or len(set(lanes)&LANES)<4:return ['no_story requiere revisar al menos cuatro áreas distintas']
     elif review.get('coverage_lane') not in LANES:return ['noticia sin área editorial reconocida']
+    if weekend and not no_story:
+        exception=review.get('weekend_exception',{})
+        if exception.get('event_kind') not in ['major_security_incident','widespread_outage','major_release','urgent_regulatory_change']:
+            return ['fin de semana: falta un acontecimiento extraordinario verificado']
+        if not isinstance(exception.get('why_now'),str) or len(exception['why_now'].strip())<40:
+            return ['fin de semana: falta justificar la urgencia e impacto real']
+        urls=[exception.get('primary_source',''),exception.get('independent_source','')]
+        if any(urlsplit(u).scheme!='https' or not urlsplit(u).hostname for u in urls) or len({urlsplit(u).hostname for u in urls})<2:
+            return ['fin de semana: se requieren fuentes primaria e independiente identificadas']
     return []

@@ -7,8 +7,8 @@ histórico en `archived_sources`, sin conexión de red ni fingir actividad recie
 
 ## Ciclos experimentales en la Mac
 
-Desde v1.6 el planificador es `editorial/cycles.py`. Noticias: 06:00, 09:00 y
-11:00; experiencias: 13:00, 15:00 y 18:00, America/Guatemala. Cada ventana produce
+Desde v1.6 el planificador es `editorial/cycles.py`. Noticias: cada hora de06:00 a12:00 y de15:00 a17:00 (extremos incluidos);
+experiencias:13:00 y14:00, America/Guatemala. Cada ventana produce
 como máximo una entrada, tras verificar borrador, miniatura, enlaces y estado
 remoto. Publica al terminar el mismo ciclo/día; no reserva nuevos días futuros.
 Se conservan fechas y contenido de todas las entradas anteriores.
@@ -16,13 +16,13 @@ Se conservan fechas y contenido de todas las entradas anteriores.
 La Mac debe estar despierta y conectada. RunAtLoad recupera solo la ventana reciente
 (75 min noticias, 120 min experiencias), nunca una ráfaga de ventanas perdidas.
 La generación no corre en el servidor; WP-Cron sigue publicando la cola anterior.
-Al acabar experiencias históricas viables, `catch_up=false` conserva solo 13:00.
+Al acabar experiencias históricas viables, `catch_up=false` conserva las ventanas13:00 y14:00.
 
 `private/cycles.json` registra un intento durable por ventana antes de escribir.
 Un bloqueo global evita solapamientos entre líneas. Un ciclo fallido/incierto no
 se repite automáticamente: revisar borradores e IDs antes de recuperación manual.
 El estado de éxito es por ciclo, no por día. El redactor tiene plazo de 45 minutos.
-Salud a las 07/10/12/14/16/19 con aviso local; no envía mensajes ni emails.
+Salud cada hora07–18 con aviso local; no envía mensajes ni emails.
 
 Noticias usa estado separado en `news/`, búsqueda web en vivo y autor 135 Juan Pax;
 no recolecta sesiones privadas. Se exige contrastar fuentes originales e
@@ -281,3 +281,13 @@ los videos propios largos no son obligatorios ni se prometen si no existen.
 la revisión editorial comprueba utilidad, derechos, pasos, fuentes y precios.
 El padre vuelve a verificar la publicación y su correspondencia con la reserva.
 La generación y distribución del corto continúan en el flujo autorizado existente.
+
+## Fines de semana y resumen semanal
+Sábado/domingo se buscan novedades en las mismas ventanas, pero solo se publican
+acontecimientos extraordinarios verificados. news-review.json requiere
+weekend_exception con tipo, urgencia, fuente primaria e independiente; el verificador
+de borradores y el coordinador revisan esta evidencia. Sin excepción procede
+no_story, sin rellenar cuota. Las acusaciones o noticias inciertas siguen retenidas.
+Resumen horizontal: compilar viernes18:30 y programar enYouTube sábado09:00; no
+crear otro post. Ejecutor separado en el motor ts_datogedon_video, con respaldo
+sábado08:00/09:00 y exclusión mutua con el publicador diario.

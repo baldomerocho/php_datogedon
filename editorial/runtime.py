@@ -285,7 +285,7 @@ def _locked(root,args,current,day,config,private):
                 check=quality(post,media,'guide' if guide else cycle['mode'])
                 if config.get('editorial_policy',{}).get('version',0)>=2:
                     from editorial_policy import review_problems,desk_problems
-                    problems=desk_problems(read(private/'news-review.json'),since=status['started_at']) if cycle['mode']=='news' else ([] if guide else review_problems(post,root))
+                    problems=desk_problems(read(private/'news-review.json'),since=status['started_at'],weekend=cycle.get('weekend',False)) if cycle['mode']=='news' else ([] if guide else review_problems(post,root))
                     if problems:raise RuntimeError('; '.join(problems))
                 if guide and not any(p.get('post_id')==post['id'] and p.get('editorial_id')==guide['editorial_id'] and p.get('cycle_key')==cycle['key'] and p.get('content_type')=='guide' for p in read(root/'queue.json')['posts']):raise RuntimeError('La guía publicada no corresponde a la reserva')
                 if post['status']!='publish' or post['date'][:10]!=day or (cycle['mode']=='news' and post['author']!=135) or check['problems'] or audit(post,catalog(wp))['problems']:raise RuntimeError('Publicación del ciclo no verificada')

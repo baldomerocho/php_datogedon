@@ -4,15 +4,15 @@ from argparse import Namespace
 from datetime import datetime,timedelta
 from pathlib import Path
 from runtime import TZ,now,read,write,execute,notify
-HOURS={'experience':[13,15,18],'news':[6,9,11]}
+HOURS={'experience':[13,14],'news':list(range(6,13))+[15,16,17]}
 def due(current,mode,catch_up=True):
     current=current.astimezone(TZ)
-    hours=HOURS[mode] if mode=='news' or catch_up else [13]
+    hours=HOURS[mode]
     eligible=[current.replace(hour=h,minute=0,second=0,microsecond=0) for h in hours if h<=current.hour]
     if not eligible:return None
     slot=max(eligible)
     if current-slot>timedelta(minutes=75 if mode=='news' else 120):return None
-    return {'key':slot.strftime('%Y-%m-%d')+':'+mode+':'+slot.strftime('%H%M'),'mode':mode,'slot':slot.isoformat(),'day':slot.date().isoformat(),'author':135 if mode=='news' else None,'publication':'publish_after_checks_same_day','max_posts':1}
+    return {'key':slot.strftime('%Y-%m-%d')+':'+mode+':'+slot.strftime('%H%M'),'mode':mode,'slot':slot.isoformat(),'day':slot.date().isoformat(),'author':135 if mode=='news' else None,'publication':'publish_after_checks_same_day','max_posts':1,'weekend':current.weekday()>=5,'news_policy':'extraordinary_only' if mode=='news' and current.weekday()>=5 else 'regular'}
 
 def run(root,mode,health=False):
     private=root/'private';private.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -26,8 +26,10 @@ def run(root,mode,health=False):
         if health:
             issues=[{'key':key,'status':value['status']} for key,value in ledger.items() if key.startswith(current.astimezone(TZ).date().isoformat()) and (value['status']=='failed' or value['status']=='started' and current-datetime.fromisoformat(value['started_at'])>timedelta(minutes=60))]
             for candidate_mode in HOURS:
-                expected=due(current,candidate_mode,config.get('publication_schedule',{}).get('catch_up',True))
-                if expected and current-datetime.fromisoformat(expected['slot'])>timedelta(minutes=50) and expected['key'] not in ledger:issues.append({'key':expected['key'],'status':'missing'})
+                for hour in HOURS[candidate_mode]:
+                    slot=current.astimezone(TZ).replace(hour=hour,minute=0,second=0,microsecond=0)
+                    key=slot.strftime('%Y-%m-%d')+':'+candidate_mode+':'+slot.strftime('%H%M')
+                    if current-slot>timedelta(minutes=50) and key not in ledger:issues.append({'key':key,'status':'missing'})
             report={'checked_at':current.isoformat(),'healthy':not issues,'issues':issues};write(root/'editorial-health.json',report)
             if issues:notify(root,'cycle_failed','Hay un ciclo editorial que requiere revisión; no se reintentó a ciegas.')
             return report

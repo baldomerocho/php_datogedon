@@ -172,12 +172,39 @@ class Cycles(unittest.TestCase):
         current=datetime(2026,11,25,11,20,tzinfo=TZ)
         self.assertTrue(due(current,'news')['key'].endswith('news:1100'))
         self.assertIsNone(due(current,'experience'))
-        self.assertIsNone(due(datetime(2026,11,25,8,tzinfo=TZ),'news'))
+        self.assertTrue(due(datetime(2026,11,25,8,tzinfo=TZ),'news')['key'].endswith('0800'))
         self.assertIsNone(due(datetime(2026,11,25,5,59,tzinfo=TZ),'news'))
-    def test_three_experience_windows_and_normal_transition(self):
+    def test_two_experience_windows_also_in_normal_mode(self):
         from cycles import due
-        for hour in [13,15,18]:self.assertTrue(due(datetime(2026,11,25,hour,tzinfo=TZ),'experience')['key'].endswith(str(hour)+'00'))
+        for hour in [13,14]:self.assertTrue(due(datetime(2026,11,25,hour,tzinfo=TZ),'experience')['key'].endswith(str(hour)+'00'))
         self.assertIsNone(due(datetime(2026,11,25,18,tzinfo=TZ),'experience',False))
+    def test_hourly_news_boundaries_and_afternoon_gap(self):
+        from cycles import due
+        for hour in [6,7,8,9,10,11,12,15,16,17]:
+            self.assertEqual(due(datetime(2026,12,4,hour,tzinfo=TZ),'news')['slot'][11:16],f'{hour:02}:00')
+        self.assertIsNone(due(datetime(2026,12,4,14,tzinfo=TZ),'news'))
+        self.assertIsNone(due(datetime(2026,12,4,19,tzinfo=TZ),'news'))
+        self.assertTrue(due(datetime(2026,12,4,14,tzinfo=TZ),'experience',False))
+    def test_weekend_search_has_exceptional_only_context(self):
+        from cycles import due
+        self.assertEqual(due(datetime(2026,12,5,9,tzinfo=TZ),'news')['news_policy'],'extraordinary_only')
+        self.assertEqual(due(datetime(2026,12,4,9,tzinfo=TZ),'news')['news_policy'],'regular')
+    def test_weekend_minor_news_is_rejected_before_publication(self):
+        from editorial_policy import desk_problems
+        review={'coverage_lane':'ai'}
+        self.assertTrue(desk_problems(review,weekend=True))
+        review['weekend_exception']={'event_kind':'widespread_outage','why_now':'Una caída confirmada afecta a millones de usuarios en varios países.','primary_source':'https://status.example.invalid/event','independent_source':'https://report.example.invalid/outage'}
+        self.assertEqual(desk_problems(review,weekend=True),[])
+        review['weekend_exception']['independent_source']='https://status.example.invalid/copied'
+        self.assertTrue(desk_problems(review,weekend=True))
+        self.assertEqual(desk_problems({'coverage_lanes_reviewed':['ai','frameworks','markets','mobile']},weekend=True,no_story=True),[])
+    def test_install_and_publisher_windows_share_schedule(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('installer',Path(__file__).resolve().parents[1]/'editorial/install-mac.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
+        definitions=dict(m.social_plists(Path('/synthetic'),'/python',Path('/synthetic'),'/node'))
+        intervals=definitions['com.datogedon.social-publisher']['StartCalendarInterval']
+        self.assertEqual([x['Hour'] for x in intervals],list(range(6,18)))
+        self.assertTrue(all(x['Minute']==12 for x in intervals))
     def test_success_is_per_cycle_not_per_day(self):
         from runtime import success_path
         with tempfile.TemporaryDirectory() as directory:
@@ -543,7 +570,7 @@ class SocialDistribution(unittest.TestCase):
         definitions=module.social_plists(Path('/synthetic'),'/python',Path('/runtime'),'/node')
         worker=next(d for name,d in definitions if name.endswith('publisher'))
         self.assertNotIn('StartInterval',worker);self.assertNotIn('KeepAlive',worker)
-        self.assertEqual([item['Hour'] for item in worker['StartCalendarInterval']],[6,9,11,13,15,18])
+        self.assertEqual([item['Hour'] for item in worker['StartCalendarInterval']],list(range(6,18)))
     def test_render_completion_and_social_receipts_preserve_each_others_jobs(self):
         from social import location,sync_receipts
         from video import store_job

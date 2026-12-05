@@ -64,3 +64,10 @@ registra status="blocked" y reason; no maquilles el fallo con no_story.
 Prepara también el breve video según las instrucciones posteriores, a partir del
 artículo público; para esta guía usa series_title="Guías de desarrollo", fecha
 de revisión de la guía, sin fingir un anuncio ni una experiencia histórica.
+
+REDACCIÓN CON HECHOS — 5dic2026
+Evita encadenar «X puede…», «Y puede…» como lista de promesas. Describe el hecho,
+la acción concreta, un ejemplo verificable y su límite. No convertir posibilidades
+en hechos para evitar el verbo: si algo es condicional o anunciado, indícalo de
+forma precisa una vez. Evita también frases en espejo y eslóganes simétricos
+(«Tú pides, la IA cumple», «Menos X, más Y»). Las comparaciones con datos sí aportan.
