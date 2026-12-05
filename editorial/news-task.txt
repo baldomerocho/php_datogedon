@@ -55,7 +55,7 @@ dudas, y razón de relevancia. No almacenes artículos completos ni citas extens
 
 Redacta en español con título informativo y concreto. Abre con qué ocurrió y su
 consecuencia. Explica qué cambia, a quién afecta, datos necesarios, limitaciones y
-qué hacer si corresponde. Distingue hechos, anuncios del proveedor e interpretación.
+estado actual del anuncio o despliegue. Distingue hechos, anuncios del proveedor e interpretación.
 Sin introducciones genéricas, relleno SEO ni conclusión repetida. 400–800 palabras
 como orientación, sin mínimo narrativo: una novedad sencilla puede ser breve.
 Cita las fuentes relevantes en el texto y termina con <h2>Fuentes</h2> y una lista
@@ -66,7 +66,10 @@ fuentes por el mero hecho de aparecer en el artículo. No expliques dónde está
 enlaces. source_urls del payload debe contener las URLs exactas citadas (al menos
 dos dominios). No uses nofollow para citas editoriales normales. No copies la redacción.
 No inventes vivencias, emociones o revisión humana que no haya ocurrido.
-Usa una pregunta concreta al lector si ayuda; no provoques controversia artificial.
+Cierra con el último hecho relevante, su consecuencia o lo que sigue pendiente.
+No añadas preguntas al lector, moralejas ni invitaciones a probar, corregir,
+reflexionar o comprobar algo. Un anuncio pendiente se cuenta como tal, sin tareas
+para una audiencia que todavía no tiene acceso.
 
 Prepara un borrador con author=135, kind="news", source_urls, categoría y extracto;
 registra su ID inmediatamente en queue.json/posts. Verifica con --kind news y sigue

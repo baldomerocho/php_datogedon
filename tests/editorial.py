@@ -726,9 +726,9 @@ class ConcreteEditorialPolicy(unittest.TestCase):
             'change':'La vista comprueba el usuario antes de construir el enlace.',
             'mechanism':'Al faltar la relación conserva la fila y muestra texto.',
             'result':'La prueba local pasó con la fila huérfana y con la completa.',
-            'takeaway':'Comprueba tanto la relación ausente como la que sigue existiendo.'}
+            'takeaway':'El listado conservó la fila aunque el usuario ya no existía.'}
         post={'id':9,'title':{'raw':'Un registro no debe derribar todo el panel'},'excerpt':{'raw':'Un caso concreto'},'content':{'raw':'<p>'+ ' '.join(case.values())+'</p>'}}
-        review={'version':2,'post_id':9,'article_sha256':article_hash(post),'case':case,'human_decision':'La persona fijó el alcance de la reparación y sus condiciones.','ai_decision':'El asistente eligió condicionar el enlace antes de crearlo.','verification_limit':'La observación proviene de una prueba local, no de producción.','evidence_refs':['synthetic-session:event-1'],'reader_steps':[case['change'],case['takeaway']],'artifact_kind':'steps','artifact_excerpt':case['mechanism']}
+        review={'version':2,'post_id':9,'article_sha256':article_hash(post),'case':case,'human_decision':'La persona fijó el alcance de la reparación y sus condiciones.','ai_decision':'El asistente eligió condicionar el enlace antes de crearlo.','verification_limit':'La observación proviene de una prueba local, no de producción.','evidence_refs':['synthetic-session:event-1'],'case_sequence':[case['change'],case['takeaway']],'artifact_kind':'steps','artifact_excerpt':case['mechanism']}
         return post,review
     def test_review_binds_actual_article_and_rejects_changed_copy(self):
         from editorial_policy import review_problems
@@ -741,10 +741,19 @@ class ConcreteEditorialPolicy(unittest.TestCase):
     def test_claims_and_steps_cannot_live_only_in_private_review(self):
         from editorial_policy import review_problems
         post,review=self.sample();review['case']['result']='Se arregló el incidente según una afirmación que el texto no explica.'
-        review['reader_steps']=['Este paso solo aparece en el manifiesto privado.','Este segundo tampoco se entrega al lector.']
+        review['case_sequence']=['Este paso solo aparece en el manifiesto privado.','Este segundo tampoco se entrega al lector.']
         with tempfile.TemporaryDirectory() as td:
             root=Path(td);write(root/'private/editorial-reviews/9.json',review);issues=review_problems(post,root)
-            self.assertTrue(any('result' in p for p in issues));self.assertIn('los pasos del lector no aparecen en el artículo',issues)
+            self.assertTrue(any('result' in p for p in issues));self.assertIn('la secuencia del caso no aparece en el artículo',issues)
+    def test_narrative_case_needs_no_reader_tasks_and_legacy_reviews_still_load(self):
+        from editorial_policy import review_problems
+        post,review=self.sample()
+        with tempfile.TemporaryDirectory() as td:
+            root=Path(td);write(root/'private/editorial-reviews/9.json',review)
+            self.assertEqual(review_problems(post,root),[])
+            review['reader_steps']=review.pop('case_sequence')
+            write(root/'private/editorial-reviews/9.json',review)
+            self.assertEqual(review_problems(post,root),[])
     def test_no_story_requires_broad_fresh_review(self):
         from editorial_policy import desk_problems
         since='2026-12-04T06:00:00-06:00'

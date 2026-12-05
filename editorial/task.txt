@@ -1,3 +1,7 @@
+CIERRE EDITORIAL: contar la historia y su desenlace. No terminar con preguntas al
+lector, tareas, «prueba», «comprueba», «corrige» o invitaciones a reflexionar.
+La profundidad técnica explica lo sucedido; no convierte la experiencia en tutorial.
+
 Ejecuta el ciclo autorizado de experiencias personales de desarrollo para Datogedon.
 Lee editorial-config.json, queue.json, private/cycle-context.json y
 private/evidence-index.json. Consulta solo las fichas necesarias de
@@ -33,8 +37,8 @@ incidentales de entorno no merecen una sección si no explican el problema centr
 Modelo/asistente solo con evidencia y cuando aporte contexto; no ocupan el lugar
 de la explicación. La prueba local no es éxito en producción.
 
-El lector debe entender cuándo aplicar la estrategia, por qué funciona y qué
-debe comprobar en su propio entorno. Conserva la historia como hilo conductor,
+El lector debe entender qué ocurrió, por qué funcionó la solución y qué resultado
+se obtuvo. La experiencia se cuenta en tercera persona; no asigna tareas al lector. Conserva la historia como hilo conductor,
 concentrada en los momentos que cambiaron la solución; elimina intercambios y
 cronología que no expliquen una decisión. Aumenta profundidad, no jerga ni relleno.
 Organiza el artículo con subtítulos específicos del caso, sin imponer una plantilla
@@ -52,8 +56,8 @@ visible idéntica. Desarrolla estas piezas en el orden que facilite comprenderlo
   Cuenta qué aceptó, corrigió o restringió el humano y cómo cambió el resultado.
 - Verificación: resultado comprobado, comparación antes/después si existe y
   límites o pendientes. No conviertas un reporte del asistente en prueba propia.
-- Aplicación práctica: deja una estrategia, comprobación o criterio concreto
-  transferible y explica cuándo podría convenir otro camino. Evita moralejas vagas.
+- Desenlace: cuenta el resultado, la consecuencia y lo que quedó pendiente.
+  No añadas moralejas, reflexiones solicitadas ni invitaciones a probar o corregir.
 Explica términos especializados al introducirlos. Usa un esquema, una tabla breve
 o un fragmento mínimo de código solo cuando aclare el mecanismo; no hace falta
 convertir cada experiencia en un tutorial completo. Conserva la anonimización.
@@ -71,10 +75,11 @@ pendiente en lugar de publicar una explicación superficial o inventada.
 
 Antes de publicar, escribe private/editorial-reviews/ID.json con version=2, post_id,
 article_sha256 (lo devuelve {{CHECK_POST}} incluso si aún falta esta revisión) y case
-con problem, change, mechanism, result y takeaway: cada campo es una frase exacta
+con problem, change, mechanism, result y takeaway (consecuencia o desenlace del caso,
+no consejo al lector): cada campo es una frase exacta
 del artículo de al menos24caracteres. Añade human_decision, ai_decision y
 verification_limit (explicaciones concretas), evidence_refs (fichas/eventos privados
-consultados), reader_steps (2–5 pasos aplicables presentes literalmente en el texto),
+consultados), case_sequence (2–5 hechos o intervenciones del caso presentes literalmente en el texto),
 artifact_kind (diagram|code|comparison|steps) y artifact_excerpt (pasaje/caption de
 al menos24caracteres que permite localizar ese apoyo dentro del artículo).
 El archivo es privado, no se inserta en el post.
@@ -84,7 +89,7 @@ El verificador con --state-dir exige esta revisión en la política v2. Si cambi
 borrador, renovar el hash y la revisión antes de publicar. Si no hay caso ni mecanismo
 documentados, dejar pendiente; si es una enseñanza general, reservarla como idea de
 guía sin inventar una experiencia ni cambiar la reserva asignada. El lector debe
-salir sabiendo qué comprobar en su caso.
+salir entendiendo el problema, las decisiones, el mecanismo y el resultado del caso.
 
 Prepara como máximo UNA historia en este ciclo. Orientación: 500–900 palabras;
 un caso sencillo puede ser más corto y uno complejo puede necesitar más espacio.

@@ -1,17 +1,21 @@
+REGLA DE TONO: noticias y experiencias cuentan hechos, decisiones y desenlaces.
+No imponer acciones al espectador ni cerrar con preguntas o moralejas.
+
 
 PREPARACIÓN DE VIDEO PARA @datogedon:
 Para nuevos briefs añade editorial_policy_version=2. En experiencias, editorial.case
-debe incluir problem, change, mechanism, result y takeaway: frases exactas de la
+debe incluir problem, change, mechanism, result y takeaway (desenlace o consecuencia
+documentada, no consejo): frases exactas de la
 narración, al menos24caracteres cada una. No usar el titular, caption o gráficos
 para completar lo que no se explica en voz. El padre comprueba presencia y versión;
 la revisión editorial debe comprobar que las frases dicen algo concreto y verdadero.
 Un corto muestra UN incidente reconocible, UNA intervención y UNA consecuencia:
 «Al faltar el usuario, el listado fallaba; comprobarlo antes de crear el enlace
-permite conservar la fila; prueba también un usuario que sí exista». Es un ejemplo
+permitió conservar la fila; la prueba local cubrió usuarios presentes y ausentes». Es un ejemplo
 de enfoque, no un hecho que puedas atribuir a otra experiencia. Explica lo suficiente
 para entender por qué funciona. Deja detalles de entorno, lista de herramientas y
-cronología para el artículo cuando aporten. Una invitación al blog viene DESPUÉS
-de entregar la idea útil, indicando qué pasos/ejemplo amplía, nunca como su sustituto.
+cronología para el artículo cuando aporten. El corto concluye con el resultado o la consecuencia. No necesita una invitación
+hablada al blog ni tareas para el espectador.
 En noticias ampliadas aplica news-desk.txt: usuarios de IA, móviles y empresas
 también son audiencia. No convertir cada tema en consejo para programadores.
 Después de publicar y verificar el artículo prepara private/video-brief-ID.json.
@@ -75,8 +79,8 @@ central, cómo opera la solución y por qué resuelve ese problema. Incluye una 
 que importa al espectador. Preferir entorno local a Docker, elegir un editor o
 el historial del proyecto no merecen segundos por sí mismos: omítelos cuando no
 cambien el mecanismo, costo, consecuencia o límite. El artículo y el video largo
-conservan el contexto detallado. No comprimas una bitácora de trabajo. Termina con una comprobación o criterio que
-otro desarrollador pueda aplicar y el límite relevante de lo verificado.
+conservan el contexto detallado. No comprimas una bitácora de trabajo. Termina con el resultado documentado, su consecuencia o un pendiente relevante;
+cuenta cómo se verificó el caso sin pedir al espectador que lo compruebe.
 Anonimiza la identidad, no el mecanismo: puedes explicar estados, entradas, salidas,
 orden de pasos y consecuencias sin nombrar la app, sus clientes ni datos privados.
 «Una app cambió su flujo» o «se corrigió un script» no bastan. Por ejemplo, distinguir
@@ -89,12 +93,11 @@ desató, sorpresa, conflicto documentado, demanda de comunidad o consecuencia.
 Nombra personas o marcas solo si intervienen realmente. Explica después el
 mecanismo mínimo y la consecuencia. No recites un changelog. Todo detalle
 atractivo debe constar antes en el artículo y sus fuentes; actualízalo y verifica
-si encontraste un dato nuevo. No agregues rumores al corto. En ambos formatos la pregunta al público es OPCIONAL:
-no sustituye la explicación ni añade una escena si solo repite el gancho.
-No cierres con una pregunta genérica como sustituto de un criterio aplicable.
+si encontraste un dato nuevo. No agregues rumores al corto. En noticias y experiencias no añadas preguntas al público, invitaciones a
+reflexionar, consejos imperativos ni tareas. El desenlace pertenece a la historia.
 Antes de entregar, lee únicamente la narración, sin apoyarte en el artículo ni en
 los gráficos: debe entenderse qué fallaba, qué cambió, por qué funciona y qué
-puede comprobar el espectador. Si falta una respuesta, corrige el cuerpo del guion.
+resultado o estado actual quedó documentado. Si falta una respuesta, corrige el cuerpo del guion.
 Una explicación editorial no demuestra la motivación histórica de la IA; no
 inventes decisiones, código, pruebas ni motivos para completar el relato.
 
@@ -122,10 +125,10 @@ Lee public-video-catalog.json si existe. Solo cuando una guía publicada amplíe
 directamente este mismo problema, añade extended_post_id con su post_id y explica
 esa relación en el caption. No inventes URLs ni promociones una guía pendiente.
 El padre verifica el catálogo y añade la llamada visual del outro. No sacrifiques
-la explicación del corto para usarlo como un anuncio del video largo. Después de
-entregar el valor, puedes cerrar con una invitación específica al ejemplo, pasos
-o comandos del artículo. Evita «mira más» hablado sin explicar qué amplía. El outro
-v3 muestra «Más en datogedon.com» cuando no hay guía larga relacionada pública.
+la explicación del corto para usarlo como un anuncio del video largo. Para noticias y experiencias el relato no termina invitando al espectador a hacer
+una prueba, corregir algo, reflexionar ni leer más. El cierre visual de marca
+aprobado puede conservarse sobre la voz, sin añadir una exhortación hablada.
+Solo una guía explícitamente didáctica mantiene instrucciones propias de su formato.
 
 Visuales disponibles, sin valores por defecto tomados de otra noticia:
 - evidence: visual_data={asset,sha256,source_url,credit,kind,caption}.

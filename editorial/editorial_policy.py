@@ -33,9 +33,10 @@ def review_problems(post,root):
         if not isinstance(value,str) or len(value.strip())<24:problems.append('revisión incompleta: '+key)
     refs=review.get('evidence_refs')
     if not isinstance(refs,list) or not refs or any(not isinstance(r,str) or not r.strip() for r in refs):problems.append('evidencia privada del caso no referenciada')
-    steps=review.get('reader_steps')
-    if not isinstance(steps,list) or not 2<=len(steps)<=5 or any(not isinstance(s,str) or len(s.strip())<12 for s in steps):problems.append('faltan pasos aplicables para el lector')
-    elif any(normalized(s) not in normalized(post.get('content','')) for s in steps):problems.append('los pasos del lector no aparecen en el artículo')
+    # Historical reviews remain readable; new reviews describe the actual case.
+    steps=review.get('case_sequence',review.get('reader_steps'))
+    if not isinstance(steps,list) or not 2<=len(steps)<=5 or any(not isinstance(s,str) or len(s.strip())<12 for s in steps):problems.append('falta secuencia documentada del caso')
+    elif any(normalized(s) not in normalized(post.get('content','')) for s in steps):problems.append('la secuencia del caso no aparece en el artículo')
     if review.get('artifact_kind') not in ['diagram','code','comparison','steps']:problems.append('falta apoyo didáctico concreto')
     excerpt=review.get('artifact_excerpt')
     if not isinstance(excerpt,str) or len(excerpt.strip())<24 or normalized(excerpt) not in normalized(post.get('content','')):problems.append('apoyo didáctico no localizado en el artículo')

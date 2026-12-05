@@ -1,4 +1,4 @@
-# Datogedon: cobertura amplia y experiencias aplicables
+# Datogedon: cobertura amplia y experiencias concretas
 
 ## Noticias
 
@@ -40,7 +40,7 @@ de esa solución. No se publican relatos cuya aportación se reduzca a «se revi
 
 El inicio nombra el objeto y el fallo. El cuerpo desarrolla una intervención,
 su mecanismo y un resultado verificable. El lector recibe pasos, un esquema,
-comparación o ejemplo que le permita aplicar el criterio. Se explica qué pidió,
+comparación o ejemplo que permita entender lo sucedido. Se explica qué pidió,
 corrigió o aceptó el humano y qué eligió la IA, con evidencia; no se inventan motivos.
 Se distinguen una prueba local, un reporte del asistente y producción.
 
@@ -50,7 +50,7 @@ La longitud adicional se usa para explicar, no para repetir la cronología.
 
 La revisión privada v2 liga cinco frases reales (problema, cambio, mecanismo,
 resultado y criterio aplicable) a la versión exacta del artículo, referencias de
-evidencia y pasos presentes en el texto. El verificador comprueba integridad y
+evidencia y secuencia del caso presentes en el texto. El verificador comprueba integridad y
 completitud; la claridad y la verdad siguen necesitando criterio editorial.
 
 ## Ejemplo concreto de reescritura
@@ -79,21 +79,19 @@ ambas ramas. El entorno local se menciona donde explica la verificación, sin co
 en una historia paralela. No se convierte esa comprobación en una reparación de
 producción que el artículo no acredita.
 
-Propuesta de narración corta, entregando la idea antes de invitar al artículo:
+Propuesta de narración corta, cerrando con el resultado del caso:
 
 > Un usuario eliminado podía dejar inutilizable un listado de Laravel. La vista
 > intentaba crear un enlace a su perfil y fallaba al faltar el identificador.
 > Claude añadió una condición: si existe el usuario, deja el enlace; si falta,
 > conserva la fila y escribe «Usuario eliminado». La prueba local falló con la
-> versión anterior y pasó con la corrección. Si eliminas un cliente, comprueba
-> también qué muestran sus pedidos cuando falta esa relación. En el artículo
-> está la comprobación de las dos ramas.
+> versión anterior y pasó con la corrección. El listado conservó tanto las filas
+> con usuario como las que ya no tenían esa relación.
 
-La sugerencia sobre clientes/pedidos es una aplicación ilustrativa, no una afirmación
-sobre datos o cambios de aquel proyecto. El corto se entiende sin leer el blog,
-resuelve una idea y el artículo amplía su comprobación. El gancho, la evidencia visual
-y la narración deben hablar del mismo caso. Se conserva identidad visual y musical
-de Datogedon; esta política no migra el motor ni altera la distribución.
+El corto cuenta el mismo caso sin depender del blog. No invita a probar, corregir,
+reflexionar ni seguir pasos; termina con lo ocurrido. Las decisiones del humano y
+la IA, el mecanismo y la comprobación siguen siendo centrales. El cierre visual
+de marca puede mantenerse. Las guías didácticas son un formato separado.
 
 ## Activación y límites
 
