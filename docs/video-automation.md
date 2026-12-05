@@ -111,3 +111,9 @@ RemotionusaAnimatedCaptions; el generadordiario pintael mismotratamientoporframe
 con video_captions.py. Usa tiempos medidos de cada fragmentoTTS y distribuye palabras
 dentrodelgrupo; no afirma alineaciónASRindividual. Los SRT exportados conservan
 las mismas frases y palabras. Los archivos y publicaciones existentes se preservan.
+
+Colores por tecnología (5dic2026): mantener base gris; Rust rojo/anaranjado, PHP lila,
+Node verde, TypeScript azul, Claude naranja, Gemini secuencia Google y Facebook azul.
+Son acentos editoriales adaptados, no una reproducción de manuales oficiales. Los
+subtítulos usan variantes claras y solo resaltan la palabra activa; fuera de los
+nombres de marca conservan el teal claro. No teñir la escena completa.

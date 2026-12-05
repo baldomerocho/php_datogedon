@@ -179,15 +179,19 @@ class AnimatedCaptionTiming(unittest.TestCase):
         self.assertEqual(active_word(result[0],4.9),5)
         self.assertIsNone(active_word(result[0],5))
     def test_active_word_has_high_contrast_even_over_light_footage(self):
-        from video_captions import STYLE
+        from video_captions import STYLE,TECHNOLOGY_COLORS,GOOGLE_COLORS,caption_color
+        self.assertEqual(caption_color("¡Rust!"),TECHNOLOGY_COLORS["rust"])
+        self.assertEqual(caption_color("normal"),STYLE["highlight"])
         def rgb(value):return [int(value[i:i+2],16) for i in (1,3,5)]
         def luminance(values):
             def linear(v):
                 v=v/255;return v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4
             return sum(w*linear(v) for w,v in zip([.2126,.7152,.0722],values))
         surface=[v*(234/255)+255*(21/255) for v in rgb(STYLE['background'])]
-        contrast=(luminance(rgb(STYLE['highlight']))+.05)/(luminance(surface)+.05)
-        self.assertGreaterEqual(contrast,7)
+        for color in [STYLE['highlight'],*TECHNOLOGY_COLORS.values(),*GOOGLE_COLORS]:
+            with self.subTest(color=color):
+                contrast=(luminance(rgb(color))+.05)/(luminance(surface)+.05)
+                self.assertGreaterEqual(contrast,7)
 
 class ListPlacementAudio(unittest.TestCase):
     def test_only_actual_list_items_create_frame_aligned_cues(self):

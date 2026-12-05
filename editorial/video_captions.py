@@ -1,7 +1,17 @@
 """Shared caption direction: six-word phrases, active-word highlight, fixed safe area."""
 from functools import lru_cache
 from pathlib import Path
+import re
 STYLE={'name':'animated-word-v1','highlight':'#79DED3','background':'#0c0d0f','text':'#f5f6f7','font_size':43,'left':84,'right':150,'top':1448,'max_words':6}
+
+
+# Editorial adaptations for legibility, not official brand specifications.
+TECHNOLOGY_COLORS={'rust':'#FFAA8C','php':'#C9B3FF','node':'#A5DD83','nodejs':'#A5DD83','node.js':'#A5DD83','typescript':'#8EC7FF','claude':'#FFB99E','gemini':'#8EC7FF','facebook':'#8EB8FF'}
+GOOGLE_COLORS=('#8EC7FF','#FFA5A1','#FFE184','#A5DDAC')
+def technology_key(word):
+    return re.sub(r'^\W+|\W+$','',word.lower())
+def caption_color(word):
+    return TECHNOLOGY_COLORS.get(technology_key(word),STYLE['highlight'])
 
 def cues(chunks):
     result=[]
@@ -42,7 +52,12 @@ def tile(text,index):
         x=(width-line_widths[row])/2
         for i,word in line:
             ascent,descent=f.getmetrics();baseline=18+ascent+(43*1.25-ascent-descent)/2+row*43*1.25
-            draw.text((x,baseline),word,font=f,fill=STYLE['highlight'] if i==index else STYLE['text'],anchor='ls',stroke_width=0)
+            if i==index and technology_key(word)=='gemini':
+                offset=0
+                for j,letter in enumerate(word):
+                    draw.text((x+offset,baseline),letter,font=f,fill=GOOGLE_COLORS[j%len(GOOGLE_COLORS)],anchor='ls')
+                    offset=f.getlength(word[:j+1])
+            else:draw.text((x,baseline),word,font=f,fill=caption_color(word) if i==index else STYLE['text'],anchor='ls',stroke_width=0)
             x+=f.getlength(word+' ')
     return image
 
