@@ -117,3 +117,11 @@ Node verde, TypeScript azul, Claude naranja, Gemini secuencia Google y Facebook 
 Son acentos editoriales adaptados, no una reproducción de manuales oficiales. Los
 subtítulos usan variantes claras y solo resaltan la palabra activa; fuera de los
 nombres de marca conservan el teal claro. No teñir la escena completa.
+
+Logos transparentes (5dic2026): las tarjetas de marca ya no dibujan el panel
+blanco. Configurar video.branding.logo_path con la variante PNG clara transparente
+para los fondos oscuros de este motor. Los SVG vectorizados y las variantes
+clara/oscura están en Movies/{Datogedon,delEmperador}/brand/vector; los originales
+se conservan. Remotion usa BrandLogo inline y selecciona color según el fondo
+local. La variante adaptive.svg hereda currentColor cuando se inserta inline; un
+img externo debe usar logo-light.svg o logo-dark.svg.

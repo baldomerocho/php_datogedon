@@ -20,7 +20,7 @@ def brand_card(config,brief,path,outro=False):
     from extended_catalog import outro_target
     image=Image.new('RGB',(1080,1920),'#111111');draw=ImageDraw.Draw(image)
     draw.polygon([(730,0),(1080,0),(1080,1920),(940,1920)],fill='#191919')
-    draw.rounded_rectangle((150,330,810,990),radius=34,fill='white')
+    # Transparent brand artwork sits directly on the scene background.
     logo=Image.open(config['logo_path']).convert('RGBA');logo=ImageOps.contain(logo,(610,610),Image.Resampling.LANCZOS)
     image.paste(logo,(480-logo.width//2,660-logo.height//2),logo)
     font_path='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
