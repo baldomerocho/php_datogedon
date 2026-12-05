@@ -1,6 +1,11 @@
 """Render an editorial vertical-video brief locally. Never uploads or posts to TikTok."""
-import argparse,fcntl,hashlib,json,os,re,signal,subprocess,sys,wave
+import argparse,fcntl,hashlib,json,math,os,re,signal,subprocess,sys,wave
 from pathlib import Path
+
+def validate_duration(seconds):
+    if not math.isfinite(seconds) or not 0<seconds<=150:
+        raise ValueError('Video duration must be positive, finite and at most 150 seconds')
+    return seconds
 
 def validate(brief):
     if brief.get('editorial_policy_version',0)>=2 and brief.get('series_title')=='Experiencias con IA':
@@ -151,7 +156,7 @@ def render(brief,output,tts_config,branding=None):
             pause=.12;audio_parts.append(samples+b'\0\0'*round(pause*sample_rate))
             chunks.append({'start':cursor,'end':cursor+duration,'text':text});cursor+=duration+pause
         scenes.append({'file':image.name,'duration':cursor-start,'kind':'hook' if scene_index==0 else 'body'})
-    if not 20<=cursor<=150:raise ValueError('Video must be between 20 and 150 seconds')
+    validate_duration(cursor)
     with wave.open(str(output/'narration.wav'),'wb') as out:
         out.setnchannels(1);out.setsampwidth(2);out.setframerate(sample_rate);out.writeframes(b''.join(audio_parts))
     (output/'tts-usage.json').write_text(json.dumps(voice.report(),ensure_ascii=False,indent=2))
@@ -265,7 +270,7 @@ def enqueue(root,post,config):
             os.killpg(process.pid,signal.SIGTERM)
             try:process.wait(timeout=10)
             except subprocess.TimeoutExpired:os.killpg(process.pid,signal.SIGKILL);process.wait()
-        job.update(status='failed',error=type(error).__name__,finished_at=now().isoformat())
+        job.update(status='failed',error=type(error).__name__,error_message=str(error),finished_at=now().isoformat())
     store_job(queue_path,key,job);return job
 
 if __name__=='__main__':

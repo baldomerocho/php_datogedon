@@ -125,3 +125,11 @@ clara/oscura están en Movies/{Datogedon,delEmperador}/brand/vector; los origina
 se conservan. Remotion usa BrandLogo inline y selecciona color según el fondo
 local. La variante adaptive.svg hereda currentColor cuando se inserta inline; un
 img externo debe usar logo-light.svg o logo-dark.svg.
+
+Recuperación de publicaciones parciales (5dic2026): sin mínimo técnico de20s;
+la duración debe ser positiva, finita y<=150s, manteniendo validaciones narrativas,
+audio, encuadre y secuencia. No añadir silencio ni relleno para cruzar un umbral.
+El monitor lee el ledger atómico sin tomar cycles.lock y corre al minuto05.
+Un fallo de video/encolado produce status partial y salida no exitosa; conserva
+la constancia del artículo con media_pending. El reintento reanuda solo medios,
+sin otra investigación ni artículo. Máximo3intentos de un ciclo parcial.

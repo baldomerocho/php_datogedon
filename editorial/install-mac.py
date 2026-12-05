@@ -9,7 +9,7 @@ def plist(label,root,python,script,hours,mode=None,health=False):
     if mode:args+=['--mode',mode]
     if health:args+=['--health']
     return {'Label':label,'ProgramArguments':args,'WorkingDirectory':str(root),'RunAtLoad':True,
-        'StartCalendarInterval':[{'Hour':hour,'Minute':0} for hour in hours],
+        'StartCalendarInterval':[{'Hour':hour,'Minute':5 if health else 0} for hour in hours],
         'EnvironmentVariables':{'PATH':str(Path.home()/'.local/bin')+':/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin','TZ':'America/Guatemala'},
         'StandardOutPath':str(root/'private'/(label+'.log')),'StandardErrorPath':str(root/'private'/(label+'-error.log'))}
 

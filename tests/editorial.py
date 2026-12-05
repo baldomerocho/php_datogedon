@@ -849,4 +849,64 @@ class ConcreteEditorialPolicy(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'mecanismo|mechanism|problem'):
             validate({'editorial_policy_version':2,'series_title':'Experiencias con IA','scenes':[],'editorial':{}})
 
+class PublishingRecovery(unittest.TestCase):
+    def test_short_complete_video_is_accepted_without_padding(self):
+        from video import validate_duration
+        for seconds in [0.1,19.7,20,150]:self.assertEqual(validate_duration(seconds),seconds)
+        for seconds in [0,-1,150.01,float('nan'),float('inf')]:
+            with self.subTest(seconds=seconds),self.assertRaises(ValueError):validate_duration(seconds)
+
+    def test_health_can_read_while_a_real_publication_holds_its_lock(self):
+        import cycles
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);write(root/'editorial-config.json',{});(root/'wp-mcp-transport.py').write_text('# synthetic transport')
+            current=datetime(2026,12,5,6,tzinfo=TZ);observed=[]
+            def execute_locked(*args):
+                report=cycles.run(root,'news',health=True);observed.append(report)
+                self.assertNotEqual(report.get('stage'),'busy');self.assertTrue(report['healthy']);return 0
+            with patch('cycles.now',return_value=current),patch('cycles.execute',side_effect=execute_locked),patch('cycles.notify'):
+                self.assertEqual(cycles.run(root,'news')['status'],'completed')
+            self.assertEqual(len(observed),1)
+            self.assertEqual(read(root/'private/cycles.json')['2026-12-05:news:0600']['status'],'completed')
+
+    def test_health_flags_partial_publications(self):
+        import cycles
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);write(root/'editorial-config.json',{});write(root/'private/cycles.json',{'2026-12-05:news:0600':{'status':'partial'}})
+            with patch('cycles.now',return_value=datetime(2026,12,5,6,20,tzinfo=TZ)),patch('cycles.notify'):
+                result=cycles.run(root,'news',True)
+            self.assertFalse(result['healthy']);self.assertEqual(result['issues'][0]['status'],'partial')
+
+    def test_media_failure_resumes_without_a_second_article_or_writer(self):
+        from argparse import Namespace
+        from runtime import success_path
+        from media_pipeline import problems
+        for failure in ['render','distribution']:
+            with self.subTest(failure=failure),tempfile.TemporaryDirectory() as directory:
+                root=Path(directory);config={'video':{'enabled':True,'state_dir':str(root/'videos'),'distribution':{'enabled':True}}};write(root/'editorial-config.json',config)
+                write(root/'private/cycle-context.json',{'key':'2026-12-05:news:0600','mode':'news'})
+                write(success_path(root),{'date':'2026-12-05','post_ids':[22],'media_pending':True})
+                post={'id':22,'status':'publish','link':'https://example.invalid/story','featured_media':0}
+                class WP:
+                    def __init__(self,*args):pass
+                    def get(self,path):return post,1
+                args=Namespace(force=False,health=False,verify_only=False,collect_only=False,credentials=Path('unused'))
+                ready={'post_id':22,'status':'ready_for_review'}
+                with patch('runtime.now',return_value=datetime(2026,12,5,6,20,tzinfo=TZ)),patch('runtime.WordPress',WP),patch('runtime.collect') as collector,patch('runtime.subprocess.Popen') as writer,patch('media_pipeline.notify'),patch('runtime.notify'),patch('social.wake',return_value=True),contextlib.redirect_stdout(io.StringIO()):
+                    render_result={'post_id':22,'status':'failed'} if failure=='render' else ready
+                    with patch('video.enqueue',return_value=render_result),patch('social.enqueue',side_effect=RuntimeError('synthetic')):
+                        self.assertEqual(execute(root,args),1)
+                    self.assertEqual(read(root/'daily-status.json')['status'],'partial');self.assertTrue(read(success_path(root))['media_pending'])
+                    with patch('video.enqueue',return_value=ready) as render,patch('social.enqueue',return_value={'platforms':{'youtube':{},'tiktok':{},'instagram':{}}}) as distribute:
+                        self.assertEqual(execute(root,args),0);self.assertEqual(render.call_count,1);self.assertEqual(distribute.call_count,1)
+                    self.assertEqual(read(root/'daily-status.json')['status'],'ok');self.assertFalse(read(success_path(root))['media_pending'])
+                    collector.assert_not_called();writer.assert_not_called()
+
+    def test_health_schedule_does_not_share_the_publication_minute(self):
+        import importlib.util
+        spec=importlib.util.spec_from_file_location('installer',Path(__file__).resolve().parents[1]/'editorial/install-mac.py');module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        news=module.plist('news',Path('/synthetic'),'/python',Path('/cycles'),[7,8],mode='news')
+        health=module.plist('health',Path('/synthetic'),'/python',Path('/cycles'),[7,8],health=True)
+        self.assertEqual([x['Minute'] for x in news['StartCalendarInterval']],[0,0]);self.assertEqual([x['Minute'] for x in health['StartCalendarInterval']],[5,5])
+
 if __name__=='__main__':unittest.main()

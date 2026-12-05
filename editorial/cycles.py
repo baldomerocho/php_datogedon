@@ -18,23 +18,25 @@ def run(root,mode,health=False):
     private=root/'private';private.mkdir(mode=0o700,parents=True,exist_ok=True)
     config=read(root/'editorial-config.json',{})
     current=now();cycle=due(current,mode,config.get('publication_schedule',{}).get('catch_up',True))
+    if health:
+        ledger=read(private/'cycles.json',{})
+        issues=[{'key':key,'status':value['status']} for key,value in ledger.items() if key.startswith(current.astimezone(TZ).date().isoformat()) and (value['status'] in ['failed','partial'] or value['status']=='started' and current-datetime.fromisoformat(value['started_at'])>timedelta(minutes=60))]
+        for candidate_mode in HOURS:
+            for hour in HOURS[candidate_mode]:
+                slot=current.astimezone(TZ).replace(hour=hour,minute=0,second=0,microsecond=0)
+                key=slot.strftime('%Y-%m-%d')+':'+candidate_mode+':'+slot.strftime('%H%M')
+                if current-slot>timedelta(minutes=50) and key not in ledger:issues.append({'key':key,'status':'missing'})
+        report={'checked_at':current.isoformat(),'healthy':not issues,'issues':issues};write(root/'editorial-health.json',report)
+        if issues:notify(root,'cycle_failed','Hay un ciclo editorial que requiere revisión; no se reintentó a ciegas.')
+        return report
     lock=(private/'cycles.lock').open('w')
     try:fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError:return {'stage':'busy','mode':mode}
     with lock:
         ledger=read(private/'cycles.json',{})
-        if health:
-            issues=[{'key':key,'status':value['status']} for key,value in ledger.items() if key.startswith(current.astimezone(TZ).date().isoformat()) and (value['status']=='failed' or value['status']=='started' and current-datetime.fromisoformat(value['started_at'])>timedelta(minutes=60))]
-            for candidate_mode in HOURS:
-                for hour in HOURS[candidate_mode]:
-                    slot=current.astimezone(TZ).replace(hour=hour,minute=0,second=0,microsecond=0)
-                    key=slot.strftime('%Y-%m-%d')+':'+candidate_mode+':'+slot.strftime('%H%M')
-                    if current-slot>timedelta(minutes=50) and key not in ledger:issues.append({'key':key,'status':'missing'})
-            report={'checked_at':current.isoformat(),'healthy':not issues,'issues':issues};write(root/'editorial-health.json',report)
-            if issues:notify(root,'cycle_failed','Hay un ciclo editorial que requiere revisión; no se reintentó a ciegas.')
-            return report
         if not cycle:return {'stage':'not_due','mode':mode}
-        if cycle['key'] in ledger:return {'stage':'already_attempted','key':cycle['key'],'status':ledger[cycle['key']]['status']}
+        previous=ledger.get(cycle['key'],{})
+        if previous and (previous['status']!='partial' or previous.get('attempts',1)>=3):return {'stage':'already_attempted','key':cycle['key'],'status':previous['status']}
         work=root/'news' if mode=='news' else root
         if mode=='news':
             work.mkdir(mode=0o700,exist_ok=True)
@@ -52,13 +54,14 @@ def run(root,mode,health=False):
         cycle['started_at']=current.isoformat();write(work/'private/cycle-context.json',cycle)
         if mode=='experience':
             (work/'DAILY-TASK.txt').write_text(Path(__file__).with_name('task.txt').read_text());os.chmod(work/'DAILY-TASK.txt',0o600)
-        ledger[cycle['key']]={'status':'started','started_at':current.isoformat(),'runtime_release':Path(__file__).resolve().parent.name};write(private/'cycles.json',ledger)
+        ledger[cycle['key']]={'status':'started','started_at':current.isoformat(),'runtime_release':Path(__file__).resolve().parent.name,'attempts':previous.get('attempts',0)+1};write(private/'cycles.json',ledger)
         args=Namespace(force=False,health=False,verify_only=False,collect_only=False,adopt_today=False,credentials=Path.home()/'.local/share/datogedon-mcp/credentials.json')
         try:
             result=execute(work,args)
             ledger[cycle['key']].update(status='completed' if result==0 else 'failed',finished_at=now().isoformat(),result=result)
             if result:
                 failure=read(work/'daily-status.json',{})
+                if failure.get('status')=='partial':ledger[cycle['key']]['status']='partial'
                 ledger[cycle['key']].update({k:failure[k] for k in ['failed_stage','reason','preflight_issues','worker_exit_code'] if k in failure})
         except Exception as error:
             ledger[cycle['key']].update(status='failed',finished_at=now().isoformat(),error=type(error).__name__)
@@ -66,4 +69,4 @@ def run(root,mode,health=False):
         return {'key':cycle['key'],**ledger[cycle['key']]}
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__);p.add_argument('--state-dir',type=Path,required=True);p.add_argument('--mode',choices=HOURS,default='experience');p.add_argument('--health',action='store_true');a=p.parse_args()
-    r=run(a.state_dir.resolve(),a.mode,a.health);print(json.dumps(r,ensure_ascii=False));sys.exit(1 if r.get('status')=='failed' or r.get('healthy') is False else 0)
+    r=run(a.state_dir.resolve(),a.mode,a.health);print(json.dumps(r,ensure_ascii=False));sys.exit(1 if r.get('status') in ['failed','partial'] or r.get('healthy') is False else 0)

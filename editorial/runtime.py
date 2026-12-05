@@ -156,7 +156,7 @@ def execute(root,args):
     if not cycle and not any([args.force,args.health,args.verify_only,args.collect_only]) and current.hour<13:
         write(private/'last-wakeup.json',{'at':now().isoformat(),'stage':'not_due'});return 0
     success=read(success_path(root),{})
-    if success.get('date')==day and not any([args.force,args.health,args.verify_only,args.collect_only]):
+    if success.get('date')==day and not success.get('media_pending') and not any([args.force,args.health,args.verify_only,args.collect_only]):
         report={'at':now().isoformat(),'stage':'already_completed','verified_post_ids':success['post_ids']}
         write(private/'last-wakeup.json',report);print(json.dumps(report));return 0
     lock=(private/'worker.lock').open('w')
@@ -183,7 +183,25 @@ def cycle_changes(before,after,queue,cycle):
     owned={int(p['post_id']) for p in queue['posts'] if p.get('cycle_key')==cycle.get('key') and previous.get(p['post_id'])=='draft'}
     return [p for p in after if p['id'] not in previous or p['id'] in owned and p['status']=='publish']
 
+def resume_media(root,args,config,success):
+    from media_pipeline import distribute,problems
+    status={'started_at':now().isoformat(),'runtime_release':Path(__file__).resolve().parent.name,'stage':'resuming_media','article_status':'already_verified','verified_post_ids':success['post_ids']}
+    try:
+        wp=WordPress(args.credentials)
+        status.update(distribute(root,wp,[{'id':id} for id in success['post_ids']],config,cycle_context(root),success.get('guide',False)))
+        pending=problems(status)
+        write(success_path(root),{**success,'media_pending':bool(pending),'media_verified_at':now().isoformat()})
+        status.update(stage='media_pending' if pending else 'verified',status='partial' if pending else 'ok')
+        if pending:status.update(failed_stage='media',reason='; '.join(pending))
+    except Exception as error:status.update(stage='failed',status='blocked',reason=type(error).__name__)
+    status['finished_at']=now().isoformat();write(root/'daily-status.json',status)
+    with (root/'run-history.jsonl').open('a') as stream:os.chmod(stream.name,0o600);stream.write(json.dumps(status)+'\n')
+    print(json.dumps(status));return 0 if status['status']=='ok' else 1
+
 def _locked(root,args,current,day,config,private):
+    success=read(success_path(root),{})
+    if success.get('date')==day and success.get('media_pending') and not any([args.health,args.verify_only,args.collect_only]):
+        return resume_media(root,args,config,success)
     if args.health or args.verify_only:
         snapshot=reconcile(root,WordPress(args.credentials));issues=list(snapshot['issues'])
         success=read(success_path(root),{})
@@ -299,37 +317,12 @@ def _locked(root,args,current,day,config,private):
                 if problems:raise RuntimeError('; '.join(problems))
             reviewed=read(root/'queue.json').get('evidence_review',{}).get('reviewed_at','')
             if latest.get('status')!='no_story' or not latest.get('reason') or not reviewed or datetime.fromisoformat(reviewed)<datetime.fromisoformat(status['started_at']):raise RuntimeError('La ejecución terminó sin programación ni revisión nueva verificable')
-        if cycle and config.get('video',{}).get('enabled'):
-            from video import enqueue
-            jobs=[]
-            for summary in new:
-                try:
-                    video_post=wp.get(f"posts/{summary['id']}?context=edit")[0]
-                    if config.get('editorial_policy',{}).get('version',0)>=2:
-                        brief=read(private/f"video-brief-{summary['id']}.json",{})
-                        if brief.get('editorial_policy_version')!=2:raise RuntimeError('El nuevo corto no tiene revisión editorial v2')
-                        if cycle['mode']=='experience' and not guide and brief.get('series_title')!='Experiencias con IA':raise RuntimeError('El corto de experiencia debe explicar su caso, no cambiar de formato para eludir la revisión')
-                    if video_post.get('featured_media'):video_post['_video_cover_source']={'source_url':wp.get(f"media/{video_post['featured_media']}?context=edit")[0]['source_url']}
-                    jobs.append(enqueue(root,video_post,config['video']))
-                except Exception as error:jobs.append({'post_id':summary['id'],'status':'failed','error':type(error).__name__})
-            status['video_jobs']=[{k:j[k] for k in ['post_id','status'] if k in j} for j in jobs]
-            if any(j['status']!='ready_for_review' for j in jobs):notify(root,'video_pending','El artículo se publicó, pero su video requiere revisión técnica. No se subió a TikTok.')
-            if config['video'].get('distribution',{}).get('enabled'):
-                from social import enqueue,wake
-                distribution_root=Path(config['video']['state_dir']).expanduser().parent
-                deliveries=[]
-                for summary,job in zip(new,jobs):
-                    if job['status']!='ready_for_review':continue
-                    try:
-                        delivery=enqueue(distribution_root,wp.get(f"posts/{summary['id']}?context=edit")[0],job,cycle['mode'])
-                        deliveries.append({'post_id':summary['id'],'status':'queued','platforms':list(delivery.get('platforms',{}))})
-                    except Exception as error:
-                        deliveries.append({'post_id':summary['id'],'status':'blocked','reason':type(error).__name__})
-                        notify(root,'social_enqueue_failed','El video está listo, pero no pudo entrar a distribución. Revisa daily-status.json.')
-                status['social_distribution']=deliveries
-                if any(d['status']=='queued' for d in deliveries):status['social_worker_signaled']=wake(distribution_root)
-        write(success_path(root),{'date':day,'verified_at':now().isoformat(),'post_ids':[p['id'] for p in new],'kind':'worker_verified' if new else 'reviewed_no_story'})
-        status.update(stage='verified' if new else 'reviewed_no_story',status='ok',scheduled=new,worker_exit_code=0)
+        from media_pipeline import distribute,problems
+        status.update(distribute(root,wp,new,config,cycle,bool(guide)))
+        pending=problems(status)
+        write(success_path(root),{'date':day,'verified_at':now().isoformat(),'post_ids':[p['id'] for p in new],'kind':'worker_verified' if new else 'reviewed_no_story','media_pending':bool(pending),'guide':bool(guide)})
+        status.update(stage='media_pending' if pending else 'verified' if new else 'reviewed_no_story',status='partial' if pending else 'ok',scheduled=new,worker_exit_code=0)
+        if pending:status.update(reason='; '.join(pending),failed_stage='media')
     except Exception as error:
         status.update(failed_stage=status.get('stage'),stage='failed',status='blocked',reason=str(error) if isinstance(error,RuntimeError) else type(error).__name__)
         notify(root,'run_failed','La ejecución editorial falló. Revisa daily-status.json; se conservó el progreso.')
