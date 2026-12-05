@@ -6,7 +6,12 @@ $original=get_option('toc-options',null);
 try {
     $settings=array('lowercase'=>false,'hyphenate'=>false,'fragment_prefix'=>'i','heading_levels'=>array(1,2,3,4,5,6),'start'=>1,'exclude'=>'');
     update_option('toc-options',$settings);
-    $legacy=null;
+    // Load the real installed legacy fixture explicitly. WP-CLI bootstrap/filter
+    // registration is not the API this historic-fragment comparison exercises.
+    $fixture=WP_PLUGIN_DIR.'/table-of-contents-plus/toc.php';
+    toc_assert(is_file($fixture),'The legacy TOC fixture must be installed.');
+    require_once $fixture;
+    $legacy=$GLOBALS['toc_plus']??null;
     foreach($GLOBALS['wp_filter']['the_content']->callbacks as $callbacks)foreach($callbacks as $filter){$fn=$filter['function'];if(is_array($fn)&&is_object($fn[0])&&method_exists($fn[0],'extract_headings'))$legacy=$fn[0];}
     toc_assert($legacy!==null,'The actual previous plugin must be available for compatibility testing.');
     $legacy->set_option($settings);
