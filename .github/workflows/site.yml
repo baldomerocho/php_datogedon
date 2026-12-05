@@ -53,7 +53,7 @@ jobs:
           php /tmp/wp plugin install seo-by-rank-math google-sitemap-generator --activate --path=/tmp/wordpress --quiet
           # Historic fragment compatibility uses the legacy extract_headings API.
           # The 2026 AIOSEO rewrite no longer exposes that interface.
-          php /tmp/wp plugin install table-of-contents-plus --version=2408 --activate --path=/tmp/wordpress --quiet
+          php /tmp/wp plugin install https://downloads.wordpress.org/plugin/table-of-contents-plus.2408.zip --activate --path=/tmp/wordpress
           php /tmp/wp theme activate datogedon-reader --path=/tmp/wordpress --quiet
           php /tmp/wp eval-file "$PWD/tests/seed.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/home.php" --path=/tmp/wordpress
