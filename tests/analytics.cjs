@@ -45,7 +45,7 @@ const assert=require('node:assert/strict');
  assert.ok(!JSON.stringify(await commands()).includes('private-query'));
  await page.locator('#menu-toggle').click();
  const newsLink=page.locator('#main-nav a').filter({hasText:/^Noticias$/});
- assert.ok((await newsLink.getAttribute('href')).includes('/etiqueta/noticias/'),'Exercise the production Spanish tag base');
+ assert.ok((await newsLink.getAttribute('href')).includes('/etiqueta/noticias/'),'Exercise a configured Spanish tag base');
  await newsLink.evaluate(a=>a.addEventListener('click',e=>e.preventDefault()));
  await newsLink.click();assert.equal(await count('Navigation','section_open'),1);
  assert.ok((await commands()).some(x=>x[1]==='Navigation'&&x[2]==='section_open'&&x[3]==='news'));

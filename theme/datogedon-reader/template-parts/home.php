@@ -13,8 +13,8 @@ if(is_wp_error($news_url))$news_url=false;
 <section class="edition-section edition-top" aria-labelledby="home-news-title">
 <div class="edition-section-head"><h2 id="home-news-title"><?php echo $sections['news']?'Noticias':'En portada'; ?></h2><?php if($sections['news'] && $news_url): ?><a class="edition-section-link" href="<?php echo esc_url($news_url); ?>">Todas las noticias <span aria-hidden="true">→</span></a><?php endif; ?></div>
 <div class="edition-top-grid<?php echo count($sections['cover'])===1?' edition-top-grid--solo':''; ?>">
-<?php get_template_part('template-parts/home-story',null,array('post'=>$sections['cover'][0],'variant'=>'lead')); ?>
-<?php if(count($sections['cover'])>1): ?><div class="edition-headlines"><p class="edition-rail-label">También en portada</p><?php foreach(array_slice($sections['cover'],1) as $story):get_template_part('template-parts/home-story',null,array('post'=>$story,'variant'=>'rail'));endforeach; ?></div><?php endif; ?>
+<?php get_template_part('template-parts/home-story',null,array('post'=>$sections['cover'][0],'variant'=>'lead','show_kind'=>!$sections['news'])); ?>
+<?php if(count($sections['cover'])>1): ?><div class="edition-headlines"><p class="edition-rail-label">También en portada</p><?php foreach(array_slice($sections['cover'],1) as $story):get_template_part('template-parts/home-story',null,array('post'=>$story,'variant'=>'rail','show_kind'=>!$sections['news']));endforeach; ?></div><?php endif; ?>
 </div>
 </section>
 <?php endif; ?>
