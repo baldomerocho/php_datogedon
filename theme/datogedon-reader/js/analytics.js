@@ -69,6 +69,7 @@
             }
             if (link.closest('#main-nav, .hero-links')) {
                 const sections = {'/': 'home', '/temas': 'topics', '/experiencias-con-ia': 'experiences', '/acerca-de': 'about', '/tag/noticias': 'news'};
+                if (typeof window.datogedonNewsPath === 'string') sections[window.datogedonNewsPath.replace(/\/+$/, '') || '/'] = 'news';
                 if (sections[path]) event('Navigation', 'section_open', sections[path]);
             }
         });

@@ -13,6 +13,7 @@ for($i=1;$i<=15;$i++) {
     if($i>=14){update_post_meta($id,'_datogedon_kind','news');wp_set_post_terms($id,array('Noticias'),'post_tag');}
     elseif($i>=10){update_post_meta($id,'_datogedon_kind','experience');update_post_meta($id,'_datogedon_editorial_id','ci-home-'.$i);}
 }
+update_option('tag_base','etiqueta');
 update_option('permalink_structure','/%category%/%postname%/');
 wp_insert_post(array('post_title'=>'Una entrada futura','post_name'=>'entrada-futura','post_status'=>'future','post_date'=>wp_date('Y-m-d H:i:s',time()+86400),'post_content'=>'Publicación programada.','post_author'=>1));
 $contributor=wp_insert_user(array('user_login'=>'colaborador','user_pass'=>wp_generate_password(32),'user_email'=>'contributor@example.invalid','role'=>'contributor'));

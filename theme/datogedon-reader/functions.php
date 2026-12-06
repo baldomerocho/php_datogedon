@@ -68,6 +68,9 @@ function datogedon_reader_scripts() {
     // JavaScript
     wp_enqueue_script( 'datogedon-reader-js', get_template_directory_uri() . '/js/theme.js', array(), $js_version, true );
     wp_enqueue_script( 'datogedon-analytics', get_template_directory_uri() . '/js/analytics.js', array('datogedon-reader-js'), filemtime(get_template_directory() . '/js/analytics.js'), true );
+    $news_term=get_term_by('slug','noticias','post_tag');
+    $news_url=$news_term?get_term_link($news_term):false;
+    if($news_url && !is_wp_error($news_url))wp_add_inline_script('datogedon-analytics','window.datogedonNewsPath = '.wp_json_encode(wp_parse_url($news_url,PHP_URL_PATH)).';','before');
 }
 add_action( 'wp_enqueue_scripts', 'datogedon_reader_scripts' );
 
