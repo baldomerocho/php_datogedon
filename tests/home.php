@@ -26,5 +26,34 @@ try {
     ob_start();get_template_part('template-parts/home-story',null,array('post'=>$posts[0],'variant'=>'lead'));$html=ob_get_clean();
     if(($GLOBALS['post']??null)!==$original)throw new RuntimeException('Card changed the global post');
     if(!str_contains($html,'data-post-id="'.$ids[0].'"') || !str_contains($html,'<h3'))throw new RuntimeException('Card semantics missing');
-    WP_CLI::success('Home classification, no-news/empty/news-only states, complete main page and global template state verified.');
+    // Regression: news volume must not push older experiences off the homepage.
+    $hidden=array();
+    foreach(array('private','future','publish') as $status){
+        $entry=array('post_title'=>'Excluded experience '.$status,'post_status'=>$status,'post_content'=>'Private fixture.');
+        if($status==='future')$entry['post_date']=wp_date('Y-m-d H:i:s',time()+86400);
+        if($status==='publish')$entry['post_password']='fixture-password';
+        $id=wp_insert_post($entry);$ids[]=$id;$hidden[]=$id;update_post_meta($id,'_datogedon_kind','experience');
+    }
+    $flood=array();
+    for($i=0;$i<16;$i++){
+        $id=wp_insert_post(array('post_title'=>'Fresh synthetic news '.$i,'post_status'=>'publish','post_content'=>'A fresh news fixture.'));
+        $ids[]=$id;$flood[]=$id;
+        if($i%2)update_post_meta($id,'_datogedon_kind','news');
+        else wp_set_post_terms($id,array((int)$news_tag['term_id']),'post_tag');
+        // Editorial IDs on news must never turn them into experiences.
+        update_post_meta($id,'_datogedon_editorial_id','news-fixture-'.$i);
+    }
+    $query=new WP_Query(array('post_type'=>'post','post_status'=>'publish','posts_per_page'=>12,'orderby'=>array('date'=>'DESC','ID'=>'DESC')));
+    $main_ids=wp_list_pluck($query->posts,'ID');$original_query=$query->query_vars;$original_global=$GLOBALS['post']??null;
+    $selected_news=datogedon_reader_home_news();$selected_experiences=datogedon_reader_home_experiences();
+    $fresh=datogedon_reader_home_sections($query->posts,$selected_news,$selected_experiences);
+    if(count($fresh['experiences'])!==3)throw new RuntimeException('Older experiences disappeared after news flood');
+    if(array_intersect(wp_list_pluck($fresh['experiences'],'ID'),array_merge($main_ids,$hidden)))throw new RuntimeException('Wrong, private or news experience selection');
+    foreach($fresh['experiences'] as $post)if(datogedon_reader_home_kind($post)!=='experience')throw new RuntimeException('News was classified as experience');
+    $featured=wp_list_pluck($fresh['cover'],'ID');$expected=array_slice(array_reverse($flood),0,4);
+    if($featured!==$expected)throw new RuntimeException('Taxonomy/metadata news ordering or deduplication failed');
+    $all=wp_list_pluck(array_merge($fresh['cover'],$fresh['experiences'],$fresh['more']),'ID');
+    if(count($all)!==count(array_unique($all)) || array_diff($main_ids,$all))throw new RuntimeException('Independent sections lost/repeated main feed posts');
+    if($original_query!==$query->query_vars || $main_ids!==wp_list_pluck($query->posts,'ID') || ($GLOBALS['post']??null)!==$original_global)throw new RuntimeException('Section queries changed archive/global state');
+    WP_CLI::success('Home classification, independent sections under news flood, public-only selection, unique feed and unchanged archive/global state verified.');
 }finally{foreach($ids as $id)wp_delete_post($id,true);}

@@ -210,7 +210,10 @@ if (defined('WP_CLI') && WP_CLI) {
         $menu = wp_get_nav_menu_object('Datogedon editorial');
         $menu_id = $menu ? $menu->term_id : wp_create_nav_menu('Datogedon editorial');
         foreach ((array) wp_get_nav_menu_items($menu_id) as $item) wp_delete_post($item->ID, true);
-        $items = array('Inicio' => home_url('/'), 'Experiencias con IA' => get_permalink($ids['experiencias-con-ia']), 'Temas' => get_permalink($ids['temas']), 'Acerca de' => home_url('/acerca-de/'), 'Colabora' => get_permalink($ids['colabora']));
+        $news_term=get_term_by('slug','noticias','post_tag');
+        if(!$news_term){$created=wp_insert_term('Noticias','post_tag',array('slug'=>'noticias'));if(is_wp_error($created))WP_CLI::error($created->get_error_message());$news_term=get_term($created['term_id'],'post_tag');}
+        $news_url=get_term_link($news_term);if(is_wp_error($news_url))WP_CLI::error($news_url->get_error_message());
+        $items = array('Inicio' => home_url('/'), 'Noticias' => $news_url, 'Experiencias con IA' => get_permalink($ids['experiencias-con-ia']), 'Temas' => get_permalink($ids['temas']), 'Acerca de' => home_url('/acerca-de/'), 'Colabora' => get_permalink($ids['colabora']));
         foreach ($items as $label => $url) wp_update_nav_menu_item($menu_id, 0, array('menu-item-title' => $label, 'menu-item-url' => $url, 'menu-item-status' => 'publish', 'menu-item-type' => 'custom'));
         $locations = get_theme_mod('nav_menu_locations', array()); $locations['primary'] = $menu_id; set_theme_mod('nav_menu_locations', $locations);
         flush_rewrite_rules(false);

@@ -109,11 +109,18 @@ TOC+ se documentan en [tabla de contenido](docs/table-of-contents.md).
 
 ## Portada editorial
 
-La primera página agrupa los 12 resultados de la consulta principal: noticias
-(por etiqueta `noticias` o `_datogedon_kind=news`), hasta tres experiencias con IA
-y el resto del archivo. Cada artículo aparece una vez; la paginación original
-conserva sus límites. Sin noticias se muestra una portada general, sin secciones
-vacías. No se consulta ni reclasifica todo el histórico para construir el home.
+La primera página conserva los 12 resultados de la consulta principal y añade
+selecciones independientes: cuatro noticias (etiqueta `noticias` o
+`_datogedon_kind=news`) y tres experiencias, aunque hayan quedado fuera de esa
+primera página. Las consultas son acotadas, solo incluyen entradas públicas sin
+contraseña y no alteran el archivo paginado ni el post global. Los IDs repetidos
+se eliminan dentro del home. Una experiencia destacada puede seguir apareciendo
+en su posición original del archivo: las páginas del archivo no se desplazan.
+
+El menú incluye Noticias en su archivo de etiqueta existente. La cabecera y los
+textos auxiliares se reducen a orientación útil. Los temas destacados siguen un
+orden editorial y utilizan únicamente categorías existentes con contenido; el
+directorio completo permanece enlazado. No se renombra ninguna URL.
 
 `home.css` solo se carga en la primera página del blog. Las nuevas tarjetas
 conservan `Navigation/article_open` en Matomo con etiquetas `post:ID`; no se
