@@ -11,7 +11,7 @@ while($markup->next_tag()) {
     }
 }
 ?>
-<section class="newsletter container" aria-labelledby="newsletter-heading">
+<section class="newsletter" aria-labelledby="newsletter-heading">
     <div class="newsletter-copy">
         <h2 id="newsletter-heading">Datogedon en tu correo</h2>
         <p>Recibe el resumen de noticias de tecnología y nuevas guías los lunes y viernes.</p>
