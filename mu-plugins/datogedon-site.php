@@ -223,6 +223,8 @@ if (defined('WP_CLI') && WP_CLI) {
 
 /** Editorial discussion settings survive theme changes. */
 function datogedon_discussion_question($post_id) {
+    if(has_term('noticias','post_tag',$post_id) || get_post_meta($post_id,'_datogedon_kind',true)==='news')
+        return '¿Qué opinas de esta noticia? Puedes aportar contexto o plantear una pregunta.';
     $custom=trim((string)get_post_meta($post_id,'_datogedon_discussion_question',true));
     if($custom!=='')return $custom;
     $slugs=wp_get_post_terms($post_id,'category',array('fields'=>'slugs'));

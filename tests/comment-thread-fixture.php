@@ -26,3 +26,8 @@ if($other){
 update_post_meta($post->ID,'_datogedon_discussion_question','¿Qué decisión le dejarías a la IA y cuál revisarías tú?');
 if(datogedon_discussion_question($post->ID)!=='¿Qué decisión le dejarías a la IA y cuál revisarías tú?')WP_CLI::error('Custom question missing.');
 WP_CLI::success('Synthetic five-level discussion ready.');
+
+// News must not inherit an AI experience prompt, even with custom legacy metadata.
+update_post_meta($post->ID,'_datogedon_kind','news');
+if(strpos(datogedon_discussion_question($post->ID),'esta noticia')===false)WP_CLI::error('News inherited an experience question.');
+delete_post_meta($post->ID,'_datogedon_kind');

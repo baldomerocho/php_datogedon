@@ -1566,3 +1566,15 @@ a:focus-visible,button:focus-visible,input:focus-visible { outline:3px solid #08
     .article-toc-count { font-size:.7rem; }
 }
 @media(prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+
+/* Newsletter uses the existing MC4WP form and theme contrast tokens. */
+.newsletter { margin: 3rem auto; padding: 2rem; border: 1px solid var(--border); border-radius: 16px; background: var(--bg-card); display: grid; grid-template-columns: 1.1fr 1fr; gap: 2rem; align-items: center; }
+.newsletter h2 { font-size: 1.5rem; margin: 0 0 .75rem; }
+.newsletter p { margin: 0 0 .75rem; }
+.newsletter .newsletter-note { font-size: .85rem; color: var(--text-muted); }
+.newsletter-form { min-width: 0; }
+.newsletter-form label { display: block; font-size: .9rem; margin-bottom: .5rem; }
+.newsletter-form input[type="email"] { width: 100%; min-width: 0; padding: .8rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+.newsletter-form input[type="submit"] { padding: .8rem 1.25rem; border: 0; border-radius: 8px; background: var(--accent); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
+.newsletter-form :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
+@media(max-width: 640px) { .newsletter { grid-template-columns: 1fr; gap: 1rem; padding: 1.25rem; width: calc(100% - 2rem); } }

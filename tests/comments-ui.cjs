@@ -10,7 +10,7 @@ const assert=require('node:assert/strict');
   await page.goto(target,{waitUntil:'networkidle'});
   const comments=page.locator('#comments');await comments.waitFor();
   assert.equal(await page.locator('.single-header .discussion-entry[href="#comments"]').count(),1);
-  assert.ok((await comments.locator('.discussion-invitation').textContent()).includes('Tu experiencia también cuenta'));
+  assert.ok((await comments.locator('.discussion-invitation').textContent()).includes('Tu opinión también cuenta'));
   assert.equal(await comments.evaluate(el=>Boolean(el.querySelector('#respond').compareDocumentPosition(el.querySelector('.comment-list')) & Node.DOCUMENT_POSITION_FOLLOWING)),true,'Form precedes existing comments');
   assert.equal(await page.evaluate(()=>Boolean(document.querySelector('#comments').compareDocumentPosition(document.querySelector('.related-posts')) & Node.DOCUMENT_POSITION_FOLLOWING)),true,'Conversation precedes related reading');
   await page.evaluate(()=>{window.discussionAudit=[];window._paq={push(c){window.discussionAudit.push(c)}}});
