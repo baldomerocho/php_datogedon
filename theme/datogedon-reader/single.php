@@ -13,7 +13,7 @@ get_header();
                 <header class="single-header">
                     <?php datogedon_reader_breadcrumbs(); ?>
                     <div class="post-meta">
-                        <span class="post-date"><time datetime="<?php echo esc_attr(get_the_date('c')); ?>"><?php echo esc_html(get_the_date()); ?></time></span>
+                        <span class="post-date"><time datetime="<?php echo esc_attr(get_the_date('c')); ?>"><?php echo esc_html(get_the_date()); ?><?php if(function_exists('datogedon_is_news') && datogedon_is_news(get_the_ID()))echo ' · '.esc_html(get_the_time('H:i T')); ?></time></span>
                         <span class="meta-separator">&bull;</span>
                         <span class="post-category"><?php $category=function_exists('datogedon_primary_category')?datogedon_primary_category(get_the_ID()):null;if($category)echo '<a href="'.esc_url(get_category_link($category->term_id)).'">'.esc_html($category->name).'</a>'; ?></span>
                         <span class="meta-separator">&bull;</span>

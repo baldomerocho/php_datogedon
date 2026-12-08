@@ -57,6 +57,7 @@ jobs:
           test -f /tmp/wordpress/wp-content/plugins/table-of-contents-plus/toc.php
           php /tmp/wp theme activate datogedon-reader --path=/tmp/wordpress --skip-plugins
           php /tmp/wp eval-file "$PWD/tests/seed.php" --path=/tmp/wordpress
+          php /tmp/wp eval-file "$PWD/tests/news.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/home.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/toc.php" --path=/tmp/wordpress
           php /tmp/wp eval-file "$PWD/tests/comments.php" --path=/tmp/wordpress
@@ -82,6 +83,7 @@ jobs:
           SITE_URL=http://127.0.0.1:8094 node tests/toc-ui.cjs
           SITE_URL=http://127.0.0.1:8094 node tests/comments-ui.cjs
           SITE_URL=http://127.0.0.1:8094 node tests/analytics.cjs
+          SITE_URL=http://127.0.0.1:8094 node tests/news-ui.cjs
       - name: Package immutable source release
         if: github.event_name != 'pull_request'
         run: |

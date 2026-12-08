@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Datogedon Site
  * Description: Identidad, navegación y estructura editorial independientes del tema.
- * Version: 1.2.0
+ * Version: 1.3.0
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
@@ -51,7 +51,7 @@ add_action('init', function () {
 add_filter('robots_txt', function ($text, $public) {
     if (!$public) return $text;
     $text = preg_replace('/^\s*Sitemap:[^\r\n]*(?:\r?\n|$)/mi', '', $text);
-    return rtrim($text) . "\n\nSitemap: " . home_url('/sitemap.xml') . "\n";
+    return rtrim($text) . "\n\nSitemap: " . home_url('/sitemap.xml') . "\nSitemap: " . home_url('/news-sitemap.xml') . "\n";
 }, 100, 2);
 
 function datogedon_primary_category($post_id) {
@@ -74,7 +74,7 @@ add_filter('rank_math/json_ld', function ($data) {
         if (in_array('WebSite', $types, true)) $node['name'] = get_bloginfo('name');
         if (is_author() && in_array('CollectionPage', $types, true)) {
             $node['@type'] = 'ProfilePage';
-            $node['mainEntity'] = array('@id'=>get_author_posts_url(get_queried_object_id()).'#person');
+            $node['mainEntity'] = array('@id'=>datogedon_author_entity(get_queried_object_id())['@id']);
         }
         if (isset($node['@id']) && $node['@id'] === home_url('/#person')) {
             $owner = get_user_by('id', (int) get_option('datogedon_owner_user_id', 0));
@@ -97,7 +97,7 @@ add_filter('rank_math/json_ld', function ($data) {
     unset($node);
     if (is_author()) {
         $author = get_queried_object();
-        $data['datogedon_author'] = array('@type'=>'Person','@id'=>get_author_posts_url($author->ID).'#person','name'=>$author->display_name,'url'=>get_author_posts_url($author->ID),'description'=>get_the_author_meta('description',$author->ID));
+        $data['datogedon_author'] = datogedon_author_entity($author->ID);
     }
     if (is_single() || is_page() || is_category()) {
         $items = array(array('@type'=>'ListItem','position'=>1,'name'=>'Inicio','item'=>home_url('/')));
@@ -122,7 +122,7 @@ add_filter('rank_math/json_ld', function ($data) {
     foreach ($data as $key => $node) {
         if (is_array($node) && !isset($node['@type']) && isset($node['headline'])) unset($data[$key]);
     }
-    return $data;
+    return datogedon_news_schema($data);
 }, 99);
 
 function datogedon_home_social_image($url) {
@@ -193,7 +193,7 @@ if (defined('WP_CLI') && WP_CLI) {
         $pages = array(
             'experiencias-con-ia' => array('Experiencias con IA', '<p>Problemas reales de desarrollo, decisiones técnicas y lo que aprendemos al trabajar con asistentes de inteligencia artificial.</p>[datogedon_experiences]'),
             'temas' => array('Temas de desarrollo', '<p>Explora experiencias, soluciones y apuntes por tecnología.</p>[datogedon_topics]'),
-            'politica-editorial' => array('Política editorial', '<p>Publicamos experiencias reales de desarrollo y actualidad tecnológica. Los relatos personales distinguen las condiciones y decisiones humanas de las propuestas y acciones de la IA.</p><h2>Noticias y fuentes</h2><p>Juan Pax es una firma editorial asistida por IA. Sus noticias sintetizan fuentes originales y análisis independientes, citados mediante enlaces. La publicación puede ser automatizada y no implica revisión humana individual de cada noticia. Los asuntos inciertos se reservan para revisión editorial.</p><h2>Evidencia y privacidad</h2><p>Los resultados se describen según lo que se pudo verificar. No publicamos credenciales, conversaciones originales ni datos privados de clientes. Identificamos herramientas y modelos cuando existe un registro suficiente.</p><h2>Autoría e imágenes</h2><p>El responsable del sitio establece los criterios editoriales. Identificamos al autor o la firma editorial y reconocemos la asistencia de IA. Las ilustraciones generadas se presentan como tales, sin hacerlas pasar por fotografías de hechos. Usamos imágenes propias o recursos con licencia comprobada y los créditos adecuados.</p><h2>Correcciones y colaboraciones</h2><p>Las propuestas se revisan antes de publicarse. Puedes solicitar una corrección o proponer una experiencia desde <a href="/contacto/">Contacto</a>.</p>'),
+            'politica-editorial' => array('Política editorial', '<p>Publicamos experiencias reales de desarrollo y actualidad tecnológica. Los relatos personales distinguen las condiciones y decisiones humanas de las propuestas y acciones de la IA.</p><h2>Noticias y fuentes</h2><p>Juan Pax es la redacción de Datogedon, una unidad editorial asistida por IA. Sus noticias sintetizan fuentes originales y análisis independientes, citados mediante enlaces. La publicación puede ser automatizada y no implica revisión humana individual de cada noticia. Los asuntos inciertos se reservan para revisión editorial.</p><h2>Evidencia y privacidad</h2><p>Los resultados se describen según lo que se pudo verificar. No publicamos credenciales, conversaciones originales ni datos privados de clientes. Identificamos herramientas y modelos cuando existe un registro suficiente.</p><h2>Autoría e imágenes</h2><p>El responsable del sitio establece los criterios editoriales. Identificamos al autor o la firma editorial y reconocemos la asistencia de IA. Las ilustraciones generadas se presentan como tales, sin hacerlas pasar por fotografías de hechos. Usamos imágenes propias o recursos con licencia comprobada y los créditos adecuados.</p><h2>Correcciones y colaboraciones</h2><p>Las propuestas se revisan antes de publicarse. Puedes solicitar una corrección o proponer una experiencia desde <a href="/contacto/">Contacto</a>.</p>'),
             'colabora' => array('Colabora con Datogedon', '<p>Comparte una experiencia real creando o manteniendo software con ayuda de IA.</p><h2>Qué contar</h2><p>Describe el problema, las condiciones que definiste, las decisiones del asistente, tus intervenciones y el resultado comprobado. Preferimos relatos breves y concretos.</p><h2>Cómo proponer un artículo</h2><p>Envía el tema y un resumen desde <a href="/contacto/">Contacto</a>. Revisaremos contigo el borrador antes de programarlo. No necesitas compartir código privado ni conversaciones completas.</p><p>Consulta nuestra <a href="/politica-editorial/">política editorial</a>.</p>')
         );
         $about = get_page_by_path('acerca-de');
@@ -269,3 +269,110 @@ add_action('comment_post',function($id,$approved){
     if(!$comment || !in_array($comment->comment_type,array('','comment'),true))return;
     setcookie('datogedon_comment_received','1',array('expires'=>time()+120,'path'=>'/','secure'=>is_ssl(),'httponly'=>false,'samesite'=>'Lax'));
 },10,2);
+
+/** Shared classification for schema, visible dates and the news sitemap. */
+function datogedon_is_news($post_id) {
+    return get_post_type($post_id)==='post' && (get_post_meta($post_id,'_datogedon_kind',true)==='news' || has_term('noticias','post_tag',$post_id));
+}
+function datogedon_is_editorial_author($author_id) {
+    $user=get_user_by('slug','juan');
+    return $user && (int)$user->ID===(int)$author_id;
+}
+function datogedon_publisher_entity() {
+    $entity=array('@type'=>'Organization','@id'=>home_url('/#organization'),'name'=>get_bloginfo('name'),'url'=>home_url('/'));
+    $logo=get_site_icon_url(512);
+    if($logo)$entity['logo']=array('@type'=>'ImageObject','url'=>$logo);
+    $owner=(int)get_option('datogedon_owner_user_id');
+    if($owner && ($user=get_userdata($owner)))$entity['founder']=array('@type'=>'Person','@id'=>home_url('/#person'),'name'=>$user->display_name,'url'=>get_author_posts_url($owner));
+    return $entity;
+}
+function datogedon_author_entity($author_id) {
+    $url=get_author_posts_url($author_id);
+    if(datogedon_is_editorial_author($author_id))return array(
+        '@type'=>'Organization','@id'=>$url,'name'=>'Juan Pax','url'=>$url,
+        'description'=>'Redacción de Datogedon dedicada a investigar y explicar actualidad tecnológica con asistencia de inteligencia artificial, bajo la responsabilidad editorial del sitio.',
+        'parentOrganization'=>array('@id'=>home_url('/#organization'))
+    );
+    return array('@type'=>'Person','@id'=>$url.'#person','name'=>get_the_author_meta('display_name',$author_id),'url'=>$url,'description'=>get_the_author_meta('description',$author_id));
+}
+function datogedon_news_schema($data) {
+    $article_types=array('Article','BlogPosting','NewsArticle');
+    $editorial=get_user_by('slug','juan');
+    $editorial_url=$editorial?get_author_posts_url($editorial->ID):'';
+    foreach($data as $key=>&$node) {
+        if(!is_array($node))continue;
+        $types=(array)($node['@type']??array());
+        $id=$node['@id']??'';
+        // A corporate byline must never retain a competing Person node or portrait.
+        if($editorial_url && in_array($id,array($editorial_url,$editorial_url.'#person',$editorial_url.'#author'),true) && array_intersect($types,array('Person','Organization'))) {
+            $node=datogedon_author_entity($editorial->ID);
+        }
+        if(in_array('WebSite',$types,true))$node['publisher']=array('@id'=>home_url('/#organization'));
+        if(is_singular('post') && array_intersect($types,$article_types)) {
+            $post_id=get_queried_object_id();
+            $node['@type']=datogedon_is_news($post_id)?'NewsArticle':'BlogPosting';
+            $node['headline']=wp_specialchars_decode(wp_strip_all_tags(get_the_title($post_id)),ENT_QUOTES);
+            $node['datePublished']=get_post_time('c',false,$post_id);
+            $node['dateModified']=get_post_modified_time('c',false,$post_id);
+            $node['publisher']=array('@id'=>home_url('/#organization'));
+            $node['author']=datogedon_author_entity((int)get_post_field('post_author',$post_id));
+            $node['isAccessibleForFree']=true;
+        }
+        if(is_author() && array_intersect($types,array('ProfilePage','CollectionPage'))) {
+            $node['@type']='ProfilePage';
+            $node['mainEntity']=array('@id'=>datogedon_author_entity(get_queried_object_id())['@id']);
+        }
+    }
+    unset($node);
+    $data['datogedon_publisher']=datogedon_publisher_entity();
+    return $data;
+}
+
+/** Always live: URLs age out at 48 h even when no new post is published. */
+function datogedon_news_sitemap_posts($now=null) {
+    if(!(int)get_option('blog_public'))return array();
+    $now=$now??time();
+    $common=array('post_type'=>'post','post_status'=>'publish','has_password'=>false,'posts_per_page'=>1000,'no_found_rows'=>true,'orderby'=>array('date'=>'DESC','ID'=>'DESC'),
+        'date_query'=>array(array('column'=>'post_date_gmt','after'=>gmdate('Y-m-d H:i:s',$now-2*DAY_IN_SECONDS),'before'=>gmdate('Y-m-d H:i:s',$now),'inclusive'=>true)));
+    $tagged=get_posts(array_merge($common,array('tax_query'=>array(array('taxonomy'=>'post_tag','field'=>'slug','terms'=>'noticias')))));
+    $marked=get_posts(array_merge($common,array('meta_key'=>'_datogedon_kind','meta_value'=>'news')));
+    $posts=array();
+    foreach(array_merge($tagged,$marked) as $post) {
+        $robots=(array)get_post_meta($post->ID,'rank_math_robots',true);
+        $canonical=trim((string)get_post_meta($post->ID,'rank_math_canonical_url',true));
+        if(in_array('noindex',$robots,true) || ($canonical!=='' && untrailingslashit($canonical)!==untrailingslashit(get_permalink($post))))continue;
+        $posts[$post->ID]=$post;
+    }
+    usort($posts,fn($a,$b)=>strcmp($b->post_date_gmt,$a->post_date_gmt) ?: $b->ID<=>$a->ID);
+    return array_slice($posts,0,1000);
+}
+function datogedon_news_xml_text($text) {
+    $text=html_entity_decode(wp_strip_all_tags($text),ENT_QUOTES|ENT_HTML5,'UTF-8');
+    $text=preg_replace('/[^\x09\x0A\x0D\x20-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u','',$text);
+    return htmlspecialchars($text,ENT_XML1|ENT_QUOTES,'UTF-8');
+}
+function datogedon_news_sitemap_xml($now=null) {
+    $name=datogedon_news_xml_text(get_bloginfo('name'));
+    $language=datogedon_news_xml_text(strtolower(preg_split('/[_-]/',get_locale())[0]));
+    $xml='<?xml version="1.0" encoding="UTF-8"?>'."\n".'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9">'."\n";
+    foreach(datogedon_news_sitemap_posts($now) as $post) {
+        $xml.='<url><loc>'.datogedon_news_xml_text(get_permalink($post)).'</loc><news:news><news:publication><news:name>'.$name.'</news:name><news:language>'.$language.'</news:language></news:publication><news:publication_date>'.gmdate('Y-m-d\TH:i:s\Z',strtotime($post->post_date_gmt.' UTC')).'</news:publication_date><news:title>'.datogedon_news_xml_text($post->post_title).'</news:title></news:news></url>'."\n";
+    }
+    return $xml.'</urlset>';
+}
+add_action('init',function(){add_rewrite_rule('^news-sitemap\.xml$','index.php?datogedon_news_sitemap=1','top');},99);
+add_filter('query_vars',function($vars){$vars[]='datogedon_news_sitemap';return $vars;});
+add_action('template_redirect',function(){
+    if(!get_query_var('datogedon_news_sitemap'))return;
+    status_header(200);nocache_headers();
+    header('Content-Type: application/xml; charset=UTF-8');
+    do_action('litespeed_control_set_nocache','Rolling 48-hour news sitemap');
+    echo datogedon_news_sitemap_xml();exit;
+},0);
+// Extend the active XML Sitemap Generator index; leave all existing maps intact.
+add_filter('sm_sitemap_index',function($items){
+    $posts=datogedon_news_sitemap_posts();
+    $modified=$posts?$posts[0]->post_modified_gmt:current_time('mysql',true);
+    $items[]=array('title'=>'news-sitemap','modified'=>$modified.' UTC');
+    return $items;
+});

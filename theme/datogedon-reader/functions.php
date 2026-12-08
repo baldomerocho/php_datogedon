@@ -123,17 +123,17 @@ function datogedon_reader_structured_data() {
         global $post;
         $schema[] = array(
             '@context' => 'https://schema.org',
-            '@type' => 'BlogPosting',
+            '@type' => (function_exists('datogedon_is_news') ? datogedon_is_news($post->ID) : (get_post_meta($post->ID,'_datogedon_kind',true)==='news' || has_term('noticias','post_tag',$post->ID))) ? 'NewsArticle' : 'BlogPosting',
             'headline' => get_the_title(),
             'image' => get_the_post_thumbnail_url( $post->ID, 'full' ),
             'datePublished' => get_the_date( 'c' ),
             'dateModified' => get_the_modified_date( 'c' ),
-            'author' => array(
+            'author' => function_exists('datogedon_author_entity') ? datogedon_author_entity($post->post_author) : array(
                 '@type' => 'Person',
                 'name' => get_the_author(),
                 'url' => get_author_posts_url( get_the_author_meta( 'ID' ) )
             ),
-            'publisher' => array(
+            'publisher' => function_exists('datogedon_publisher_entity') ? datogedon_publisher_entity() : array(
                 '@type' => 'Organization',
                 'name' => get_bloginfo( 'name' ),
                 'logo' => array(
