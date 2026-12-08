@@ -5,6 +5,7 @@
 
 require_once get_template_directory().'/inc/contents.php';
 require_once get_template_directory().'/inc/home.php';
+require_once get_template_directory().'/inc/reading.php';
 
 if ( ! function_exists( 'datogedon_reader_setup' ) ) :
     function datogedon_reader_setup() {
@@ -125,6 +126,7 @@ function datogedon_reader_structured_data() {
             '@context' => 'https://schema.org',
             '@type' => (function_exists('datogedon_is_news') ? datogedon_is_news($post->ID) : (get_post_meta($post->ID,'_datogedon_kind',true)==='news' || has_term('noticias','post_tag',$post->ID))) ? 'NewsArticle' : 'BlogPosting',
             'headline' => get_the_title(),
+            'inLanguage' => function_exists('datogedon_post_language')?datogedon_post_language($post->ID):'es',
             'image' => get_the_post_thumbnail_url( $post->ID, 'full' ),
             'datePublished' => get_the_date( 'c' ),
             'dateModified' => get_the_modified_date( 'c' ),
@@ -209,14 +211,11 @@ function datogedon_reader_breadcrumbs() {
 }
 
 function datogedon_reader_related_posts() {
-    $category=function_exists('datogedon_primary_category')?datogedon_primary_category(get_the_ID()):null;
-    $args=array('post_type'=>'post','post_status'=>'publish','posts_per_page'=>3,'post__not_in'=>array(get_the_ID()),'ignore_sticky_posts'=>true);
-    if($category) $args['category__in']=array($category->term_id);
-    $related=new WP_Query($args);
-    if($related->have_posts()) {
+    $posts=datogedon_reader_related_selection(get_the_ID());
+    if($posts) {
         echo '<aside class="related-posts" aria-label="Artículos relacionados"><h2>Seguir leyendo</h2><ul>';
-        while($related->have_posts()) {$related->the_post();echo '<li data-post-id="'.(int)get_the_ID().'"><a href="'.esc_url(get_permalink()).'">'.esc_html(get_the_title()).'</a></li>';}
-        echo '</ul></aside>';wp_reset_postdata();
+        foreach($posts as $post)echo '<li data-post-id="'.(int)$post->ID.'"><a href="'.esc_url(get_permalink($post)).'">'.esc_html(get_the_title($post)).'</a></li>';
+        echo '</ul></aside>';
     }
 }
 

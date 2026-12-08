@@ -1,8 +1,8 @@
 <?php
 /** Private journal; execute through WP-CLI, never serve over HTTP. */
 $mode=$args[0];$file=$args[1];$owner=(int)$args[2];
-$keys=array('rank_math_registration_skip','rank-math-options-titles','rank-math-options-general','datogedon_owner_user_id','datogedon_category_redirects','blogdescription');
-$slugs=array('acerca-de','experiencias-con-ia','temas','politica-editorial','colabora');
+$keys=array('rank_math_registration_skip','rank-math-options-titles','rank-math-options-general','datogedon_owner_user_id','datogedon_category_redirects','blogdescription','wp_page_for_privacy_policy');
+$slugs=array('acerca-de','experiencias-con-ia','temas','politica-editorial','colabora','privacidad');
 if($mode==='save') {
     $data=array('options'=>array(),'pages'=>array(),'owner'=>array(),'stylesheet'=>get_option('stylesheet'),'toc_plugin_position'=>array_search('table-of-contents-plus/toc.php',(array)get_option('active_plugins',array()),true),'toc_plugin_active'=>in_array('table-of-contents-plus/toc.php',(array)get_option('active_plugins',array()),true));
     foreach($keys as $key)$data['options'][$key]=array('exists'=>get_option($key,null)!==null,'value'=>get_option($key));

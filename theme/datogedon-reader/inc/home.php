@@ -6,7 +6,8 @@ function datogedon_reader_home_kind($post) {
     return 'article';
 }
 function datogedon_reader_home_query($args) {
-    return get_posts(array_merge(array('post_type'=>'post','post_status'=>'publish','has_password'=>false,'ignore_sticky_posts'=>true,'no_found_rows'=>true,'orderby'=>array('date'=>'DESC','ID'=>'DESC'),'posts_per_page'=>4),$args));
+    $args=array_merge(array('post_type'=>'post','post_status'=>'publish','has_password'=>false,'ignore_sticky_posts'=>true,'no_found_rows'=>true,'orderby'=>array('date'=>'DESC','ID'=>'DESC'),'posts_per_page'=>4),$args);
+    return get_posts(function_exists('datogedon_spanish_query')?datogedon_spanish_query($args):$args);
 }
 function datogedon_reader_home_news() {
     // Taxonomy OR metadata cannot be expressed as one standard WP_Query relation.

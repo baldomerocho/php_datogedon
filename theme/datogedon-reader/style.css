@@ -1578,3 +1578,24 @@ a:focus-visible,button:focus-visible,input:focus-visible { outline:3px solid #08
 .newsletter-form input[type="submit"] { padding: .8rem 1.25rem; border: 0; border-radius: 8px; background: var(--accent); color: var(--bg); font: inherit; font-weight: 600; cursor: pointer; }
 .newsletter-form :focus-visible { outline: 2px solid var(--text); outline-offset: 3px; }
 @media(max-width: 640px) { .newsletter { grid-template-columns: 1fr; gap: 1rem; padding: 1.25rem; width: calc(100% - 2rem); } }
+
+/* Reading continuity: keep optional context compact and use the existing palette. */
+.single-layout > .newsletter, .home-edition .newsletter { width: 100%; max-width: none; margin: 2.5rem 0; }
+.article-update, .key-dates { padding: 1.1rem 1.25rem; margin: 1.5rem 0; border: 1px solid var(--border); border-left: 3px solid var(--text-muted); border-radius: 8px; background: var(--bg-card); }
+.article-update p { margin: 0; font-size: .9rem; }
+.article-update p + p { margin-top: .5rem; }
+.key-dates h2 { margin: 0 0 .8rem; font-size: 1.1rem; border: 0; }
+.key-dates ol { list-style: none; padding: 0; margin: 0; }
+.key-dates li { display: grid; gap: .25rem; padding: .75rem 0; border-top: 1px solid var(--border); font-family: Inter, sans-serif; font-size: .95rem; }
+.translation-link { font-size: .9rem; margin: .75rem 0; }
+.video-summary { margin: 2rem 0; }
+.video-summary h2 { font-size: 1.1rem; margin-bottom: .75rem; }
+.video-summary nav { display: flex; flex-wrap: wrap; gap: .6rem; }
+.post-content .video-summary nav a { font: 500 .9rem Inter, sans-serif; text-decoration: none; border: 1px solid var(--border); border-radius: 8px; padding: .6rem .9rem; min-height: 44px; display: inline-flex; align-items: center; }
+.video-summary a:hover { background: var(--bg-code); }
+.topic-group { margin: 1.75rem 0; }
+.post-content .topic-directory { list-style: none; padding: 0; }
+.topic-directory li { display: flex; justify-content: space-between; gap: 1rem; }
+.topic-directory li a { min-width: 0; overflow-wrap: anywhere; }
+.topic-directory li span { white-space: nowrap; font: .8rem Inter, sans-serif; color: var(--text-muted); }
+@media(max-width: 640px) { .single-layout > .newsletter, .home-edition .newsletter { padding: 1.25rem; } }

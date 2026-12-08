@@ -25,6 +25,7 @@ if(is_wp_error($news_url))$news_url=false;
 </section>
 <?php endif; ?>
 <?php
+get_template_part('template-parts/newsletter',null,array('placement'=>'home'));
 $topics=datogedon_reader_home_topics();
 if($topics): ?>
 <section class="edition-topics" aria-labelledby="home-topics-title"><div><h2 id="home-topics-title">Temas</h2><a class="edition-section-link" href="<?php echo esc_url(home_url('/temas/')); ?>">Todos los temas <span aria-hidden="true">→</span></a></div><ul><?php foreach($topics as $topic): ?><li><a href="<?php echo esc_url(get_category_link($topic)); ?>"><?php echo esc_html($topic->name); ?><span aria-hidden="true">→</span></a></li><?php endforeach; ?></ul></section>

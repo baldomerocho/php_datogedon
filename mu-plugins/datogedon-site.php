@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Datogedon Site
  * Description: Identidad, navegación y estructura editorial independientes del tema.
- * Version: 1.3.0
+ * Version: 1.4.0
  * License: GPL-2.0-or-later
  */
 defined('ABSPATH') || exit;
@@ -132,22 +132,94 @@ function datogedon_home_social_image($url) {
 add_filter('rank_math/opengraph/facebook/image','datogedon_home_social_image');
 add_filter('rank_math/opengraph/twitter/image','datogedon_home_social_image');
 
+function datogedon_post_language($id) {
+    return get_post_meta($id,'_datogedon_language',true)==='en'?'en':'es';
+}
+function datogedon_privacy_content() {
+    return '<p>Datogedon es un sitio de tecnología bajo la responsabilidad editorial de Baldomero Cho. Para consultas sobre tus datos, utiliza <a href="/contacto/">Contacto</a>.</p><h2>Boletín</h2><p>Si te suscribes, facilitamos tu dirección de correo a Mailchimp para confirmar el alta y enviarte el boletín de Datogedon. La suscripción requiere confirmación por correo. Puedes darte de baja mediante el enlace incluido en cada envío y solicitar la eliminación de tus datos desde Contacto.</p><p>Mailchimp trata los datos del boletín en su infraestructura, que puede estar fuera de tu país. Consulta su <a href="https://www.intuit.com/privacy/statement/">política de privacidad</a>.</p><h2>Comentarios</h2><p>WordPress guarda el comentario, el nombre, el correo y datos técnicos como la dirección IP y el navegador para gestionar la conversación y la moderación. El nombre y el comentario pueden hacerse públicos; el correo no se muestra. Si marcas la opción de recordar tus datos, el navegador los conserva en cookies para tu siguiente comentario. Puedes solicitar la retirada de tus comentarios desde Contacto.</p><h2>Estadísticas y preferencias</h2><p>Usamos Matomo para conocer las páginas visitadas y las interacciones con la navegación, los artículos y los formularios. Los eventos de suscripción registran acciones y resultados, sin incluir el correo ni el texto introducido. El sitio también conserva preferencias de interfaz, como el tema claro u oscuro. Puedes gestionar las cookies y el almacenamiento desde tu navegador.</p><h2>Recursos y enlaces externos</h2><p>El diseño solicita tipografías a Google Fonts; esa conexión transmite datos técnicos como la dirección IP. Los artículos enlazan a fuentes y plataformas de video externas, cuyos servicios aplican sus propias políticas cuando los visitas.</p><h2>Conservación y solicitudes</h2><p>Los comentarios y los registros necesarios para administrar el sitio se conservan mientras sean útiles para esa finalidad. El correo del boletín se utiliza mientras mantengas la suscripción; al darte de baja, Mailchimp puede conservar un registro de exclusión para evitar nuevos envíos. Puedes solicitar acceso, corrección o eliminación desde Contacto.</p>';
+}
+function datogedon_update_note($id) {
+    $note=trim((string)get_post_meta($id,'_datogedon_update_note',true));
+    $utc=(int)get_post_meta($id,'_datogedon_update_at',true);
+    if(!$note || !$utc || $utc>time())return '';
+    return '<aside class="article-update"><p><strong>Actualizado <time datetime="'.esc_attr(gmdate('c',$utc)).'">'.esc_html(wp_date('j M Y · H:i T',$utc)).'</time></strong></p><p>'.esc_html($note).'</p></aside>';
+}
+add_action('add_meta_boxes_post',function(){
+    add_meta_box('datogedon-reading','Lectura y contexto editorial',function($post){
+        wp_nonce_field('datogedon_reading','datogedon_reading_nonce');
+        echo '<p><label>Idioma <select name="datogedon_language"><option value="es"'.selected(datogedon_post_language($post->ID),'es',false).'>Español</option><option value="en"'.selected(datogedon_post_language($post->ID),'en',false).'>English</option></select></label></p>';
+        echo '<p><label>Lecturas relacionadas (hasta 3 IDs, separados por comas)<input class="widefat" name="datogedon_related_ids" value="'.esc_attr(implode(',',wp_parse_id_list(get_post_meta($post->ID,'_datogedon_related_ids',true)))).'"></label></p>';
+        echo '<p><label>Nota de actualización sustancial<textarea class="widefat" name="datogedon_update_note" maxlength="600">'.esc_textarea(get_post_meta($post->ID,'_datogedon_update_note',true)).'</textarea></label></p>';
+        $at=(int)get_post_meta($post->ID,'_datogedon_update_at',true);
+        echo '<p><label>Fecha de esa actualización (zona del sitio)<input type="datetime-local" name="datogedon_update_at" value="'.esc_attr($at?wp_date('Y-m-d\TH:i',$at):'').'"></label></p>';
+        echo '<p><label>Fechas clave (una línea por hito: fecha | descripción)<textarea class="widefat" name="datogedon_key_dates" rows="4" maxlength="1500">'.esc_textarea(get_post_meta($post->ID,'_datogedon_key_dates',true)).'</textarea></label></p><p class="description">Opcional. Usa fechas comprobadas. Los cambios de redacción no requieren una nota de actualización.</p>';
+    },'post','normal');
+});
+add_action('save_post_post',function($id){
+    if((defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) || wp_is_post_revision($id) || !current_user_can('edit_post',$id))return;
+    if(!isset($_POST['datogedon_reading_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['datogedon_reading_nonce'])),'datogedon_reading'))return;
+    if(isset($_POST['datogedon_language']) && in_array($_POST['datogedon_language'],array('es','en'),true))update_post_meta($id,'_datogedon_language',$_POST['datogedon_language']);
+    if(isset($_POST['datogedon_related_ids']))update_post_meta($id,'_datogedon_related_ids',array_slice(array_values(array_diff(wp_parse_id_list(wp_unslash($_POST['datogedon_related_ids'])),array($id))),0,3));
+    foreach(array('update_note'=>600,'key_dates'=>1500) as $field=>$limit)if(isset($_POST['datogedon_'.$field]))update_post_meta($id,'_datogedon_'.$field,mb_substr(sanitize_textarea_field(wp_unslash($_POST['datogedon_'.$field])),0,$limit));
+    if(isset($_POST['datogedon_update_at'])){
+        $raw=sanitize_text_field(wp_unslash($_POST['datogedon_update_at']));
+        $date=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$raw,wp_timezone());
+        if($raw==='')delete_post_meta($id,'_datogedon_update_at');
+        elseif($date && $date->format('Y-m-d\TH:i')===$raw && $date->getTimestamp()<=time())update_post_meta($id,'_datogedon_update_at',$date->getTimestamp());
+    }
+});
+function datogedon_key_dates($id) {
+    $rows=array();
+    foreach(explode("\n",(string)get_post_meta($id,'_datogedon_key_dates',true)) as $line){
+        $parts=array_map('trim',explode('|',$line,2));
+        if(count($parts)===2 && $parts[0]!=='' && $parts[1]!=='')$rows[]='<li><strong>'.esc_html($parts[0]).'</strong><span>'.esc_html($parts[1]).'</span></li>';
+        if(count($rows)===6)break;
+    }
+    return $rows?'<aside class="key-dates" aria-label="Fechas clave"><h2>Fechas clave</h2><ol>'.implode('',$rows).'</ol></aside>':'';
+}
+function datogedon_spanish_query($args) {
+    $language=array('relation'=>'OR',array('key'=>'_datogedon_language','compare'=>'NOT EXISTS'),array('key'=>'_datogedon_language','value'=>'en','compare'=>'!='));
+    $args['meta_query']=empty($args['meta_query'])?$language:array('relation'=>'AND',$args['meta_query'],$language);
+    return $args;
+}
+function datogedon_translation($id) {
+    $other=get_post(absint(get_post_meta($id,'_datogedon_translation_id',true)));
+    return $other && $other->ID!=(int)$id && $other->post_type==='post' && $other->post_status==='publish' && !$other->post_password && (int)get_post_meta($other->ID,'_datogedon_translation_id',true)===(int)$id && datogedon_post_language($other->ID)!==datogedon_post_language($id)?$other:null;
+}
+add_filter('language_attributes',function($attributes){
+    if(is_singular('post') && datogedon_post_language(get_queried_object_id())==='en')$attributes=preg_replace('/\blang="[^"]*"/','lang="en"',$attributes);
+    return $attributes;
+});
+add_action('wp_head',function(){
+    if(!is_singular('post') || !($other=datogedon_translation(get_queried_object_id())))return;
+    foreach(array(get_post(),$other) as $post)echo '<link rel="alternate" hreflang="'.esc_attr(datogedon_post_language($post->ID)).'" href="'.esc_url(get_permalink($post)).'">'."\n";
+},3);
+add_filter('rank_math/opengraph/facebook/locale',function($locale){return is_singular('post') && datogedon_post_language(get_queried_object_id())==='en'?'en_US':$locale;});
 add_action('pre_get_posts', function ($query) {
-    if (!is_admin() && $query->is_main_query() && ($query->is_home() || $query->is_archive())) $query->set('posts_per_page', 12);
+    if (!is_admin() && $query->is_main_query() && !$query->is_feed() && ($query->is_home() || $query->is_archive() || $query->is_search())) {
+        if(!$query->is_search())$query->set('posts_per_page',12);
+        $args=datogedon_spanish_query(array('meta_query'=>$query->get('meta_query')));
+        $query->set('meta_query',$args['meta_query']);
+    }
 });
 
 add_shortcode('datogedon_topics', function () {
     $terms = get_terms(array('taxonomy' => 'category', 'hide_empty' => true, 'orderby' => 'count', 'order' => 'DESC'));
     if (is_wp_error($terms)) return '';
-    $html = '<ul class="topic-directory">';
-    foreach ($terms as $term) {
-        if ($term->slug === 'sin-categoria' || $term->slug === 'uncategorized') continue;
-        $html .= '<li><a href="' . esc_url(datogedon_category_url($term)) . '">' . esc_html($term->name) . '</a><span>' . (int) $term->count . ' artículos</span></li>';
+    $groups=array('IA'=>array('inteligencia-artificial','ia'),'Desarrollo web'=>array('web','frameworks','php','laravel','javascript','go','cms'),'Desarrollo móvil'=>array('desarrollo-movil','flutter','android','ios','tiendas-de-aplicaciones','play-store','appstore','appgallery','swift-ui','ui-kit','fvm'),'WordPress'=>array('wordpress','woocommerce','wp-cli','plugins'),'Infraestructura y datos'=>array('servidores','cloud-hosting','docker','nginx','bases-de-datos','mysql','mariadb','pocketbase'),'Herramientas y sistemas'=>array('herramientas','entornos-de-desarrollo','localhost','sistemas-operativos','macos','macos-silicon','linux','windows','edicion-de-video','final-cut','sony-vegas'));
+    $buckets=array();$assigned=array();
+    foreach($groups as $label=>$slugs)foreach($terms as $term)if(in_array($term->slug,$slugs,true) && (int)$term->count>0){$buckets[$label][]=$term;$assigned[$term->term_id]=true;}
+    foreach($terms as $term)if(!isset($assigned[$term->term_id]) && (int)$term->count>0 && !in_array($term->slug,array('sin-categoria','uncategorized'),true))$buckets['Otros temas'][]=$term;
+    $html='<div class="topic-groups">';
+    foreach($buckets as $label=>$topics){
+        $html.='<section class="topic-group"><h2>'.esc_html($label).'</h2><ul class="topic-directory">';
+        foreach($topics as $term)$html.='<li><a href="'.esc_url(datogedon_category_url($term)).'">'.esc_html($term->name).'</a><span>'.esc_html(sprintf(_n('%d artículo','%d artículos',(int)$term->count,'datogedon-reader'),(int)$term->count)).'</span></li>';
+        $html.='</ul></section>';
     }
-    return $html . '</ul>';
+    return $html.'</div>';
 });
 add_shortcode('datogedon_experiences', function () {
-    $query = new WP_Query(array('post_type' => 'post', 'post_status' => 'publish', 'category_name' => 'inteligencia-artificial', 'author__not_in' => array(135), 'posts_per_page' => 12));
+    $query = new WP_Query(datogedon_spanish_query(array('post_type' => 'post', 'post_status' => 'publish', 'category_name' => 'inteligencia-artificial', 'author__not_in' => array(135), 'posts_per_page' => 12)));
     ob_start();
     while ($query->have_posts()) { $query->the_post();
         echo '<article class="post-card"><h2><a href="' . esc_url(get_permalink()) . '">' . esc_html(get_the_title()) . '</a></h2><p>' . esc_html(wp_trim_words(get_the_excerpt(), 32)) . '</p></article>';
@@ -193,7 +265,7 @@ if (defined('WP_CLI') && WP_CLI) {
         update_option('datogedon_category_redirects', $redirects);
         $pages = array(
             'experiencias-con-ia' => array('Experiencias con IA', '<p>Problemas reales de desarrollo, decisiones técnicas y lo que aprendemos al trabajar con asistentes de inteligencia artificial.</p>[datogedon_experiences]'),
-            'temas' => array('Temas de desarrollo', '<p>Explora experiencias, soluciones y apuntes por tecnología.</p>[datogedon_topics]'),
+            'temas' => array('Temas', '<p>Noticias, experiencias y guías por área de tecnología.</p>[datogedon_topics]'),
             'politica-editorial' => array('Política editorial', '<p>Publicamos experiencias reales de desarrollo y actualidad tecnológica. Los relatos personales distinguen las condiciones y decisiones humanas de las propuestas y acciones de la IA.</p><h2>Noticias y fuentes</h2><p>Juan Pax es la redacción de Datogedon, una unidad editorial asistida por IA. Sus noticias sintetizan fuentes originales y análisis independientes, citados mediante enlaces. La publicación puede ser automatizada y no implica revisión humana individual de cada noticia. Los asuntos inciertos se reservan para revisión editorial.</p><h2>Evidencia y privacidad</h2><p>Los resultados se describen según lo que se pudo verificar. No publicamos credenciales, conversaciones originales ni datos privados de clientes. Identificamos herramientas y modelos cuando existe un registro suficiente.</p><h2>Autoría e imágenes</h2><p>El responsable del sitio establece los criterios editoriales. Identificamos al autor o la firma editorial y reconocemos la asistencia de IA. Las ilustraciones generadas se presentan como tales, sin hacerlas pasar por fotografías de hechos. Usamos imágenes propias o recursos con licencia comprobada y los créditos adecuados.</p><h2>Correcciones y colaboraciones</h2><p>Las propuestas se revisan antes de publicarse. Puedes solicitar una corrección o proponer una experiencia desde <a href="/contacto/">Contacto</a>.</p>'),
             'colabora' => array('Colabora con Datogedon', '<p>Comparte una experiencia real creando o manteniendo software con ayuda de IA.</p><h2>Qué contar</h2><p>Describe el problema, las condiciones que definiste, las decisiones del asistente, tus intervenciones y el resultado comprobado. Preferimos relatos breves y concretos.</p><h2>Cómo proponer un artículo</h2><p>Envía el tema y un resumen desde <a href="/contacto/">Contacto</a>. Revisaremos contigo el borrador antes de programarlo. No necesitas compartir código privado ni conversaciones completas.</p><p>Consulta nuestra <a href="/politica-editorial/">política editorial</a>.</p>')
         );
@@ -207,6 +279,14 @@ if (defined('WP_CLI') && WP_CLI) {
             $id = wp_insert_post($post, true);
             if (is_wp_error($id)) WP_CLI::error($id->get_error_message());
             $ids[$slug] = $id;
+        }
+        // Preserve an existing policy; provision ours only when none is assigned.
+        if(!get_privacy_policy_url()){
+            $privacy=get_page_by_path('privacidad');
+            if(!$privacy)$privacy=wp_insert_post(array('post_type'=>'page','post_name'=>'privacidad','post_title'=>'Privacidad','post_status'=>'publish','post_author'=>$owner_id,'post_content'=>datogedon_privacy_content()),true);
+            if(is_wp_error($privacy))WP_CLI::error($privacy->get_error_message());
+            $privacy_id=is_object($privacy)?$privacy->ID:$privacy;
+            if(get_post_status($privacy_id)==='publish')update_option('wp_page_for_privacy_policy',$privacy_id);
         }
         $menu = wp_get_nav_menu_object('Datogedon editorial');
         $menu_id = $menu ? $menu->term_id : wp_create_nav_menu('Datogedon editorial');
@@ -309,10 +389,12 @@ function datogedon_news_schema($data) {
             $node=datogedon_author_entity($editorial->ID);
         }
         if(in_array('WebSite',$types,true))$node['publisher']=array('@id'=>home_url('/#organization'));
+        if(is_singular('post') && in_array('WebPage',$types,true))$node['inLanguage']=datogedon_post_language(get_queried_object_id());
         if(is_singular('post') && array_intersect($types,$article_types)) {
             $post_id=get_queried_object_id();
             $node['@type']=datogedon_is_news($post_id)?'NewsArticle':'BlogPosting';
             $node['headline']=wp_specialchars_decode(wp_strip_all_tags(get_the_title($post_id)),ENT_QUOTES);
+            $node['inLanguage']=datogedon_post_language($post_id);
             $node['datePublished']=get_post_time('c',false,$post_id);
             $node['dateModified']=get_post_modified_time('c',false,$post_id);
             $node['publisher']=array('@id'=>home_url('/#organization'));

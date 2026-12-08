@@ -26,6 +26,8 @@ get_header();
                     </div>
 
                     <h1 class="entry-title"><?php the_title(); ?></h1>
+                    <?php if(function_exists('datogedon_translation')): $translation=datogedon_translation(get_the_ID()); if($translation): ?><p class="translation-link"><a href="<?php echo esc_url(get_permalink($translation)); ?>" hreflang="<?php echo esc_attr(datogedon_post_language($translation->ID)); ?>" lang="<?php echo esc_attr(datogedon_post_language($translation->ID)); ?>"><?php echo datogedon_post_language($translation->ID)==='en'?'Read in English':'Leer en español'; ?></a></p><?php endif; endif; ?>
+                    <?php if(function_exists('datogedon_update_note'))echo datogedon_update_note(get_the_ID()); ?>
                     
                     <div class="post-author-meta">
                         <span class="author-name"><?php _e( 'Por', 'datogedon-reader' ); ?> <?php the_author_posts_link(); ?></span>
@@ -41,6 +43,7 @@ get_header();
 
                 <div class="post-content">
                     <?php
+                    if(function_exists('datogedon_key_dates'))echo datogedon_key_dates(get_the_ID());
                     the_content();
 
                     wp_link_pages( array(
@@ -61,12 +64,13 @@ get_header();
             </article>
 
             <?php
+            datogedon_reader_related_posts();
+            get_template_part('template-parts/newsletter',null,array('placement'=>'article'));
             if ( comments_open() || get_comments_number() ) :
                 comments_template();
             endif;
             ?>
 
-            <?php datogedon_reader_related_posts(); ?>
         <?php endwhile; ?>
     </div>
 </main>

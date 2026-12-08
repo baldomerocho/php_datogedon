@@ -12,7 +12,7 @@ const assert=require('node:assert/strict');
   assert.equal(await page.locator('.single-header .discussion-entry[href="#comments"]').count(),1);
   assert.ok((await comments.locator('.discussion-invitation').textContent()).includes('Tu opinión también cuenta'));
   assert.equal(await comments.evaluate(el=>Boolean(el.querySelector('#respond').compareDocumentPosition(el.querySelector('.comment-list')) & Node.DOCUMENT_POSITION_FOLLOWING)),true,'Form precedes existing comments');
-  assert.equal(await page.evaluate(()=>Boolean(document.querySelector('#comments').compareDocumentPosition(document.querySelector('.related-posts')) & Node.DOCUMENT_POSITION_FOLLOWING)),true,'Conversation precedes related reading');
+  assert.equal(await page.evaluate(()=>Boolean(document.querySelector('.related-posts').compareDocumentPosition(document.querySelector('#comments')) & Node.DOCUMENT_POSITION_FOLLOWING)),true,'Related reading precedes the comment form');
   await page.evaluate(()=>{window.discussionAudit=[];window._paq={push(c){window.discussionAudit.push(c)}}});
   assert.equal(await comments.locator('ul.comment-list').count(),1);
   assert.ok(await comments.locator('.children .comment').count()>0);

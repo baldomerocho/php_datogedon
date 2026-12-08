@@ -10,6 +10,26 @@
             if (Number.isFinite(value)) command.push(value);
             try { window._paq.push(command); } catch (_) { /* Analytics must not interrupt navigation. */ }
         }
+        document.querySelectorAll('.newsletter').forEach(section => {
+            const placement = section.dataset.placement === 'home' ? 'home' : 'article';
+            const sent = new Set();
+            function once(action) { if (!sent.has(action)) { sent.add(action); event('Newsletter', action, placement); } }
+            if ('IntersectionObserver' in window) {
+                const observer = new IntersectionObserver(entries => {
+                    if (entries.some(entry => entry.isIntersecting)) { once('view'); observer.disconnect(); }
+                });
+                observer.observe(section);
+            }
+            section.addEventListener('input', e => { if (e.target.matches('input[type=email]') && e.target.value.trim()) once('start'); });
+            section.addEventListener('submit', () => once('submit'));
+            // A successful request still needs email confirmation; do not count it as a subscriber.
+            function response() {
+                if (section.querySelector('.mc4wp-success')) once('request_received');
+                if (section.querySelector('.mc4wp-error')) once('error');
+            }
+            response();
+            if ('MutationObserver' in window) new MutationObserver(response).observe(section, {childList: true, subtree: true, attributes: true, attributeFilter: ['class']});
+        });
         const discussion = document.querySelector('#comments');
         const post = document.querySelector('body.single-post article[data-post-id]');
         const discussionId = post && post.getAttribute('data-post-id');

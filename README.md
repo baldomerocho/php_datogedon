@@ -147,3 +147,11 @@ El índice del plugin XML Sitemap Generator y `robots.txt` anuncian este mapa.
 Rank Math sigue siendo el proveedor de schema y su sitemap no se activa.
 Las pruebas `tests/news.php` y `tests/news-ui.cjs` verifican la ventana temporal,
 exclusiones, identidad corporativa y convivencia real con ambos plugins.
+
+### Lectura, traducciones y contexto editorial
+
+`Datogedon Site` conserva la selección de relacionados (`_datogedon_related_ids`, hasta tres IDs), el idioma (`_datogedon_language`, `es`/`en`), las relaciones recíprocas de traducción (`_datogedon_translation_id`) y el contexto opcional de fechas (`_datogedon_key_dates`, líneas `fecha | hecho`). Las actualizaciones sustanciales usan `_datogedon_update_note` y `_datogedon_update_at` (epoch UTC); corregir una errata no genera una actualización editorial automática. El editor incluye estos campos salvo el enlace de traducciones, que se configura mediante metadatos recíprocos tras comprobar ambos artículos.
+
+Los listados en español omiten versiones marcadas `en`; las URLs directas, los feeds y los sitemaps permanecen disponibles. Las traducciones públicas enlazadas declaran alternates recíprocos y conservan canonical propio. El fallback de relacionados prioriza etiquetas específicas, excluye las etiquetas genéricas de noticias/IA y no utiliza la categoría general de IA como única relación.
+
+El bloque de suscripción reutiliza el formulario MC4WP y su confirmación. Matomo registra `Newsletter` / `view`, `start`, `submit`, `request_received` y `error`, con ubicación fija `home`/`article`, sin correos ni texto introducido. `request_received` no significa suscripción confirmada. La configuración crea una política de privacidad solo si no hay una asignada; su página y opción forman parte del journal de rollback.
