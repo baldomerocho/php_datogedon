@@ -123,7 +123,8 @@ add_filter('rank_math/json_ld', function ($data) {
         if (is_array($node) && !isset($node['@type']) && isset($node['headline'])) unset($data[$key]);
     }
     return datogedon_news_schema($data);
-}, 99);
+// Rank Math connects entities at priority 99; apply editorial identities last.
+}, 1000);
 
 function datogedon_home_social_image($url) {
     return (is_front_page() || is_home()) ? get_template_directory_uri().'/assets/social.png' : $url;
