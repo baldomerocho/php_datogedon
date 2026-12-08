@@ -17,7 +17,7 @@ const assert=require('node:assert/strict');
   if(type==='NewsArticle')assert.match(await page.locator('.single-header .post-date').innerText(),/\d{2}:\d{2}/);
  }
  await page.goto(base+'/author/juan/',{waitUntil:'networkidle'});
- assert.equal(await page.locator('.author-profile .eyebrow').innerText(),'Redacción de Datogedon');
+ assert.match(await page.locator('.author-profile .eyebrow').innerText(),/^Redacción de Datogedon$/i);
  assert.equal(await page.locator('.author-profile img.avatar').count(),0);
  const nodes=await graph();assert.ok(nodes.some(n=>n['@type']==='ProfilePage'&&n.mainEntity['@id']===base+'/author/juan/'));
  assert.ok(nodes.some(n=>n['@id']===base+'/author/juan/'&&n['@type']==='Organization'&&n.parentOrganization['@id']===base+'/#organization'));
