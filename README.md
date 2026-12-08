@@ -130,3 +130,20 @@ artículos, comentarios y URLs conservan sus plantillas y estructura.
 CI comprueba composición completa sin duplicados, estados vacíos, conservación
 del post global, móvil/escritorio, temas claro/oscuro, navegación sin JavaScript
 y continuidad entre páginas mediante `tests/home.php` y `tests/home-ui.cjs`.
+
+### Noticias e identidad editorial
+
+`Datogedon Site` adapta el JSON-LD de Rank Math después de conectar sus entidades.
+Una entrada con `_datogedon_kind=news` o etiqueta `noticias` se describe como
+`NewsArticle`; las demás entradas conservan `BlogPosting`. Juan Pax (cuenta con
+slug `juan`) es una organización editorial perteneciente a Datogedon. El editor
+es Datogedon y las firmas personales conservan su tipo `Person`. No cambia
+contenido, fechas, autores asignados ni permalinks de las entradas.
+
+`/news-sitemap.xml` incluye hasta 1.000 noticias públicas de las últimas 48 horas
+según su fecha original en UTC. Excluye contraseñas, `noindex` y canonical hacia
+otra URL; responde sin caché para que las URLs caduquen sin esperar otra publicación.
+El índice del plugin XML Sitemap Generator y `robots.txt` anuncian este mapa.
+Rank Math sigue siendo el proveedor de schema y su sitemap no se activa.
+Las pruebas `tests/news.php` y `tests/news-ui.cjs` verifican la ventana temporal,
+exclusiones, identidad corporativa y convivencia real con ambos plugins.

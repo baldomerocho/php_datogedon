@@ -361,10 +361,11 @@ function datogedon_news_sitemap_xml($now=null) {
     }
     return $xml.'</urlset>';
 }
-add_action('init',function(){add_rewrite_rule('^news-sitemap\.xml$','index.php?datogedon_news_sitemap=1','top');},99);
-add_filter('query_vars',function($vars){$vars[]='datogedon_news_sitemap';return $vars;});
 add_action('template_redirect',function(){
-    if(!get_query_var('datogedon_news_sitemap'))return;
+    // XML Sitemap Generator rewrites *-sitemap.xml itself. Match only our exact
+    // public path before its priority-1 renderer, independent of rewrite order.
+    $path=wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
+    if($path!==wp_parse_url(home_url('/news-sitemap.xml'),PHP_URL_PATH))return;
     status_header(200);nocache_headers();
     header('Content-Type: application/xml; charset=UTF-8');
     do_action('litespeed_control_set_nocache','Rolling 48-hour news sitemap');

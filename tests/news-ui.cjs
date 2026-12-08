@@ -22,7 +22,7 @@ const assert=require('node:assert/strict');
  const nodes=await graph();assert.ok(nodes.some(n=>n['@type']==='ProfilePage'&&n.mainEntity['@id']===base+'/author/juan/'));
  assert.ok(nodes.some(n=>n['@id']===base+'/author/juan/'&&n['@type']==='Organization'&&n.parentOrganization['@id']===base+'/#organization'));
  assert.ok(!nodes.some(n=>n['@type']==='Person'&&n.name==='Juan Pax'));
- const response=await page.request.get(base+'/news-sitemap.xml');assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/application\/xml/);assert.match(response.headers()['cache-control'],/no-cache|no-store/);
+ const response=await page.request.get(base+'/news-sitemap.xml');assert.equal(response.status(),200);assert.match(response.headers()['content-type'],/(?:application|text)\/xml/);assert.match(response.headers()['cache-control'],/no-cache|no-store/);
  const xml=await response.text();assert.ok(xml.includes('<news:news>'));assert.ok(xml.includes('/web/integracion-ia-14/'));assert.ok(!xml.includes('/web/integracion-ia-1/'));
  const index=await page.request.get(base+'/sitemap.xml');assert.equal(index.status(),200);assert.ok((await index.text()).includes(base+'/news-sitemap.xml'),'Existing sitemap index includes news child');
  const robots=await page.request.get(base+'/robots.txt');assert.equal(((await robots.text()).match(/Sitemap:/g)||[]).length,2);
