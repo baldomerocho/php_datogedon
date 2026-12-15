@@ -241,7 +241,8 @@ class Cycles(unittest.TestCase):
             self.assertTrue(desk_problems(dict(review,topic_kind=kind)))
         self.assertTrue(desk_problems(dict(review,topic_kind='outage',affected_market='Australia')))
         self.assertEqual(desk_problems(dict(review,affected_market='Global')),[])
-        self.assertTrue(desk_problems(dict(review,topic_kind='outage',affected_market='Global')))
+        self.assertTrue(desk_problems(dict(review,topic_kind='outage',affected_market='Global',affected_product_scope='local')))
+        self.assertEqual(desk_problems(dict(review,topic_kind='outage',affected_market='Global',affected_product_scope='international')),[])
 
     def test_independent_windows_and_no_missed_burst(self):
         from cycles import due

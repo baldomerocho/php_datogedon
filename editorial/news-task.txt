@@ -15,11 +15,11 @@ Usa búsqueda web EN VIVO y abre las fuentes originales antes de redactar. Fecha
 actual: la del contexto del ciclo, America/Guatemala. Comprueba la fecha de lo
 ocurrido además de la fecha de publicación. Prioriza últimas 24–48 h; una novedad
 más antigua solo si un acontecimiento nuevo la justifica y lo explicas.
-Aplica news-desk.txt, incluido en el contexto: prioriza medios y fuentes originales
-en inglés, sin esperar recopilaciones en español. Elige un cambio disponible o con consecuencias hoy para
+Aplica news-desk.txt, incluido en el contexto: prioriza la fuente más cercana al origen
+del hecho en su idioma, sin esperar recopilaciones en español. Elige un cambio disponible o con consecuencias hoy para
 España o Latinoamérica. En news-review registra topic_kind (tool, release, change,
-incident u outage), affected_market (España, Latinoamérica, o Global si es un lanzamiento o cambio disponible también allí; incidentes y caídas nunca Global), reader_impact
-(acción o consecuencia concreta) y impact_source (URL HTTPS de la fuente que demuestra ese alcance o la disponibilidad).
+incident u outage), affected_market (España, Latinoamérica, o Global si es un lanzamiento o cambio disponible también allí; incidentes y caídas solo Global si afectan un producto, servicio o librería que también se usa allí; nunca comercios o servicios locales de otro país), reader_impact
+(acción o consecuencia concreta), affected_product_scope (international si el producto o servicio afectado se usa fuera de su país; local si no) e impact_source (URL HTTPS de la fuente que demuestra ese alcance o la disponibilidad).
 Prioriza anuncios/documentación/repositorios oficiales, organismos, publicaciones
 científicas y avisos de seguridad. Contrasta con al menos una fuente independiente:
 DOS dominios no garantizan independencia. No cuentes varias copias de un comunicado

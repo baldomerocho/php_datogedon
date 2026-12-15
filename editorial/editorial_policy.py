@@ -70,9 +70,9 @@ def desk_problems(review,no_story=False,since=None,weekend=False):
         market=review.get('affected_market')
         if market not in ('España','Latinoamérica','Global') or not isinstance(review.get('reader_impact'),str) or not review['reader_impact'].strip():
             return ['falta consecuencia concreta para lectores de España o Latinoamérica']
-        # Un lanzamiento global disponible en la región basta; incidentes y caídas deben probar su alcance regional.
-        if market=='Global' and review.get('topic_kind') in ('incident','outage'):
-            return ['incidente sin alcance demostrado en España o Latinoamérica']
+        # Un incidente en otro país vale si el producto afectado también se usa en la región.
+        if market=='Global' and review.get('topic_kind') in ('incident','outage') and review.get('affected_product_scope')!='international':
+            return ['incidente local de otro país sin producto usado en España o Latinoamérica']
         source=urlsplit(review.get('impact_source') or '')
         if source.scheme!='https' or not source.hostname:return ['falta fuente del impacto']
     if weekend and not no_story:

@@ -3,10 +3,14 @@ Elige herramientas, lanzamientos y cambios que alguien en España o Latinoaméri
 pueda usar hoy o que le obliguen a tomar una decisión concreta. Descarta resultados
 trimestrales, previsiones financieras, documentos SEC, fusiones financieras y
 caídas o incidentes extranjeros sin efecto documentado en ese público.
-Prioridad de descubrimiento: medios y fuentes originales EN INGLÉS. Redacción
-final en español. No esperar recopilaciones hispanas ni traducirlas como fuente.
-Si el origen es asiático/europeo, consultar también el documento en su idioma;
-inglés primero no significa ignorar el origen ni convertir su traducción en corroboración.
+Prioridad de descubrimiento: la fuente más cercana al ORIGEN del hecho, en su
+idioma: anuncio oficial, changelog, blog de ingeniería, repositorio, regulador o
+medio local del lugar donde ocurre (Silicon Valley, China, Japón, Corea, Europa…),
+sea en inglés, chino, japonés, coreano, alemán u otro idioma. Redacción final en
+español. No esperar recopilaciones hispanas ni traducirlas como fuente; una
+traducción o un medio que repite el original no cuenta como corroboración.
+El origen de la fuente no limita el tema: el filtro es qué gana o qué cambia para
+un lector que vive y trabaja en España o Latinoamérica.
 
 ÁREAS (coverage_lane):
 ai: modelos, agentes, productos de IA, límites reales, investigación, adopción,
