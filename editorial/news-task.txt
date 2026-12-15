@@ -16,11 +16,10 @@ actual: la del contexto del ciclo, America/Guatemala. Comprueba la fecha de lo
 ocurrido además de la fecha de publicación. Prioriza últimas 24–48 h; una novedad
 más antigua solo si un acontecimiento nuevo la justifica y lo explicas.
 Aplica news-desk.txt, incluido en el contexto: prioriza medios y fuentes originales
-en inglés, sin esperar recopilaciones en español. Cubre IA, frameworks populares,
-CEOs/C-levels, empresas/bolsa, móviles, seguridad y política tecnológica. Una noticia
-no necesita afectar directamente a programadores: explica la consecuencia para su
-público real. Consulta el idioma original cuando aporte verificación independiente.
-
+en inglés, sin esperar recopilaciones en español. Elige un cambio disponible o con consecuencias hoy para
+España o Latinoamérica. En news-review registra topic_kind (tool, release, change,
+incident u outage), affected_market (España, Latinoamérica, o Global si es un lanzamiento o cambio disponible también allí; incidentes y caídas nunca Global), reader_impact
+(acción o consecuencia concreta) y impact_source (URL HTTPS de la fuente que demuestra ese alcance o la disponibilidad).
 Prioriza anuncios/documentación/repositorios oficiales, organismos, publicaciones
 científicas y avisos de seguridad. Contrasta con al menos una fuente independiente:
 DOS dominios no garantizan independencia. No cuentes varias copias de un comunicado
@@ -53,8 +52,12 @@ Guarda en private/news-review.json: tema, fecha del acontecimiento, URLs exactas
 fuentes primarias/independientes, fecha y hora de consulta, hechos contrastados,
 dudas, y razón de relevancia. No almacenes artículos completos ni citas extensas.
 
-Redacta en español con título informativo y concreto. Abre con qué ocurrió y su
-consecuencia. Explica qué cambia, a quién afecta, datos necesarios, limitaciones y
+Redacta en español con título informativo y concreto. En la primera frase responde qué cambia, qué hacer o qué se rompe.
+Deja la empresa anunciante y la fecha para después.
+Antes: «React Native 0.89 adopta Swift Package Manager para las nuevas apps iOS».
+Después: «¿Tengo que dejar CocoaPods al actualizar a React Native 0.89?»
+Entradilla: «Puedes actualizar tu app iOS y seguir usando CocoaPods. Swift Package
+Manager pasa a ser la opción predeterminada para proyectos nuevos». Explica qué cambia, a quién afecta, datos necesarios, limitaciones y
 estado actual del anuncio o despliegue. Distingue hechos, anuncios del proveedor e interpretación.
 Sin introducciones genéricas, relleno SEO ni conclusión repetida. 400–800 palabras
 como orientación, sin mínimo narrativo: una novedad sencilla puede ser breve.

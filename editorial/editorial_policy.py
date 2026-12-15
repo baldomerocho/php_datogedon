@@ -6,11 +6,23 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 VERSION=2
-LANES={'ai','frameworks','leadership','markets','mobile','security_policy'}
+LANES={'ai','frameworks','tools','mobile','security_policy'}
 CASE_FIELDS=('problem','change','mechanism','result','takeaway')
 def text(value):
     return value.get('raw',value.get('rendered','')) if isinstance(value,dict) else str(value or '')
 def normalized(value):return ' '.join(unescape(re.sub('<[^>]+>',' ',text(value))).casefold().split())
+def title_problems(title,search_prefix):
+    visible=unescape(re.sub('<[^>]+>','',text(title))).strip()
+    prefix=normalized(search_prefix).strip('¿? ')
+    problems=[]
+    if not visible or len(visible)>65:problems.append('título vacío o superior a 65 caracteres')
+    if not prefix or not re.match(re.escape(prefix)+r'(?!\w)',normalized(visible).lstrip('¿ ')):
+        problems.append('el título debe empezar por el producto o la consulta')
+    if re.search(r'(?i)(?:[$€£]\s*\d|\d[\d.,]*\s*(?:millones|millardos|billones|dólares|euros|USD|EUR)\b)',visible) or (
+        re.search(r'\d',visible) and re.search(r'(?i)\b(ingresos|beneficios|facturación|ganancias|ventas|cotización|EBITDA)\b',visible)):
+        problems.append('título con cifras financieras')
+    return problems
+
 def article_hash(post):
     content={k:text(post.get(k,'')) for k in ['title','content','excerpt']}
     return hashlib.sha256(json.dumps(content,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
@@ -52,6 +64,17 @@ def desk_problems(review,no_story=False,since=None,weekend=False):
         lanes=review.get('coverage_lanes_reviewed',[])
         if not isinstance(lanes,list) or any(not isinstance(l,str) for l in lanes) or len(set(lanes)&LANES)<4:return ['no_story requiere revisar al menos cuatro áreas distintas']
     elif review.get('coverage_lane') not in LANES:return ['noticia sin área editorial reconocida']
+    if not no_story:
+        if review.get('topic_kind') not in ('tool','release','change','incident','outage'):
+            return ['tema fuera de la cobertura práctica']
+        market=review.get('affected_market')
+        if market not in ('España','Latinoamérica','Global') or not isinstance(review.get('reader_impact'),str) or not review['reader_impact'].strip():
+            return ['falta consecuencia concreta para lectores de España o Latinoamérica']
+        # Un lanzamiento global disponible en la región basta; incidentes y caídas deben probar su alcance regional.
+        if market=='Global' and review.get('topic_kind') in ('incident','outage'):
+            return ['incidente sin alcance demostrado en España o Latinoamérica']
+        source=urlsplit(review.get('impact_source') or '')
+        if source.scheme!='https' or not source.hostname:return ['falta fuente del impacto']
     if weekend and not no_story:
         exception=review.get('weekend_exception',{})
         if exception.get('event_kind') not in ['major_security_incident','widespread_outage','major_release','urgent_regulatory_change']:
