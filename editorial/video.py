@@ -7,7 +7,16 @@ def validate_duration(seconds):
         raise ValueError('Video duration must be positive, finite and at most 150 seconds')
     return seconds
 
-def validate(brief):
+def validate_caption(brief):
+    prose=re.split(r'https?://|(?<!\w)#\w|\bFuentes?\s*:',brief.get('caption',''),maxsplit=1,flags=re.I)[0].strip()
+    question=re.search(r'¿([^¿?]+)\?$',prose)
+    if not question or len(question[1].split())<3 or re.fullmatch(r'(?:y tú[, ]*)?(?:qué (?:opinas|piensas|te parece)(?: de (?:esto|eso|la noticia|este tema))?|(?:tú )?lo usarías)',question[1].strip(),re.I):
+        raise ValueError('El caption debe terminar con una pregunta específica antes de fuentes, URL y hashtags')
+    spoken=' '.join(c for scene in brief['scenes'] for c in scene['chunks'])
+    if question[1].casefold() in spoken.casefold():
+        raise ValueError('La pregunta del caption debe quedar fuera de la narración')
+
+def validate(brief,news=False):
     if brief.get('editorial_policy_version',0)>=2 and brief.get('series_title')=='Experiencias con IA':
         from editorial_policy import case_problems
         narration=' '.join(c for s in brief.get('scenes',[]) for c in s.get('chunks',[]))
@@ -49,6 +58,11 @@ def validate(brief):
     if brief.get('script_version',1)>=3 and words>130:raise ValueError('Shorts should explain one idea, not compress the full article')
     public_text=' '.join([*(c for scene in brief['scenes'] for c in scene['chunks']),*(scene['headline'] for scene in brief['scenes']),*(scene['visual_data'].get(k,'') for scene in brief['scenes'] for k in ['credit','caption']),brief.get('cover_title','')])
     if re.search(r'/Users/|/home/|(?:ghp_|sk-proj-|github_pat_)[A-Za-z0-9_-]{20,}',public_text):raise ValueError('Possible private data in video')
+    if news or brief.get('series_title')=='Noticias de tecnología' or brief.get('experiment',{}).get('format')=='news':
+        hook=brief.get('audience_hook','')
+        if not isinstance(hook,str) or not re.fullmatch(r'Esto le interesa a [^_\W][^_\n]* porque ahora [^_\W][^_\n]*',hook.strip()) or '___' in hook:
+            raise ValueError('Falta un audience_hook concreto')
+    validate_caption(brief)
     return brief
 
 def timestamp(seconds,ass=False):
@@ -71,7 +85,8 @@ def card(scene,index,total,brief,path):
     d.polygon([(730,0),(1080,0),(1080,1920),(940,1920)],fill='#191919')
     regular='/System/Library/Fonts/Supplemental/Arial.ttf';bold='/System/Library/Fonts/Supplemental/Arial Bold.ttf'
     font=lambda size,b=False:ImageFont.truetype(bold if b else regular,size)
-    white='#fafafa';orange='#0E7C7B';muted='#bdbdbd';panel='#242424';stroke='#505050'
+    from topic_colors import topic_color
+    white='#fafafa';orange=topic_color(brief);muted='#bdbdbd';panel='#242424';stroke='#505050'
     def centered(text,y,size=40,color=white,b=False):
         f=font(size,b);w=d.textlength(text,font=f)
         while w>740 and size>22:size-=2;f=font(size,b);w=d.textlength(text,font=f)
@@ -79,9 +94,12 @@ def card(scene,index,total,brief,path):
         d.text(((960-w)/2,y),text,font=f,fill=color)
     d.text((90,145),brief['topic_label'],font=font(26,True),fill=muted)
     d.text((90,190),brief['date_label'],font=font(24),fill=muted)
-    size,lines=fit_headline(scene['headline'],lambda text,size:d.textlength(text,font=font(size,True)))
+    if brief.get('series_title')=='Noticias de tecnología':
+        d.text((90,96),'DATOGEDON',font=font(24,True),fill=muted)
+    title=(brief.get('cover_title') or scene['headline']) if index==0 else scene['headline']
+    size,lines=fit_headline(title,lambda text,size:d.textlength(text,font=font(size,True)))
     for n,line in enumerate(lines):
-        d.text((86,260+n*94),line,font=font(size,True),fill=white)
+        d.text((86,260+n*94),line,font=font(size,True),fill=orange)
     d.rounded_rectangle((90,620,880,1070),radius=30,fill=panel,outline=stroke,width=2)
     visual=scene['visual'];data=scene['visual_data']
     if visual=='parallel':
@@ -133,7 +151,7 @@ def render(brief,output,tts_config,branding=None):
     from extended_catalog import outro_target
     branding=branding_spec(branding)
     branding.setdefault('mode','news' if brief.get('series_title')=='Noticias de tecnología' else 'experience')
-    validate(brief);output.mkdir(parents=True,exist_ok=True)
+    validate(brief,news=branding['mode']=='news');output.mkdir(parents=True,exist_ok=True)
     if brief.get('article_cover_source'):
         from video_evidence import cache_cover,EVIDENCE_ROOT
         brief['article_cover']=cache_cover(brief['article_cover_source'],EVIDENCE_ROOT.parent,brief['post_id'])
@@ -142,7 +160,8 @@ def render(brief,output,tts_config,branding=None):
     for i,scene in enumerate(brief['scenes']):card(scene,i,len(brief['scenes']),brief,output/f'scene-{i:02}.png')
     voice=GeminiSpeech(tts_config);chunks=[];cursor=0;sample_rate=None;audio_parts=[];scenes=[]
     if branding['enabled']:
-        brand_card(branding,brief,output/'intro.png');brand_card(branding,brief,output/'outro.png',True)
+        if branding['mode']!='news':brand_card(branding,brief,output/'intro.png')
+        brand_card(branding,brief,output/'outro.png',True)
     for scene_index,scene in enumerate(brief['scenes']):
         image=output/f'scene-{scene_index:02}.png'
         start=cursor
@@ -197,7 +216,8 @@ def render(brief,output,tts_config,branding=None):
     audio_report=verify_mastering(audio_report,output/'video.mp4');(output/'audio-mastering.json').write_text(json.dumps(audio_report,indent=2))
     (output/'caption.txt').write_text(brief['caption']+'\n')
     digest=hashlib.sha256((output/'video.mp4').read_bytes()).hexdigest()
-    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(cursor,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-grayscale-v1','surfaces':'grayscale','accent':'#0E7C7B','accent_usage':'key_metric_or_comparison_only'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
+    from topic_colors import topic_color
+    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(cursor,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-topic-v1','surfaces':'grayscale','accent':topic_color(brief),'accent_usage':'headlines_and_key_data'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
     manifest['branding'].update(narration_continues=True,news_ident=ident)
     manifest['extended_video']=target
     manifest['captions_style']=CAPTION_STYLE
@@ -228,7 +248,8 @@ def enqueue(root,post,config):
     if not brief_path.exists():
         queue['jobs'][key]={'post_id':post['id'],'status':'needs_brief','article_url':post['link'],'updated_at':now().isoformat()};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
     try:
-        brief=validate(read(brief_path));digest=hashlib.sha256(brief_path.read_bytes()).hexdigest()
+        mode=read(root/'private/cycle-context.json',{}).get('mode')
+        brief=validate(read(brief_path),news=mode=='news');digest=hashlib.sha256(brief_path.read_bytes()).hexdigest()
         if brief['post_id']!=post['id'] or brief.get('article_url')!=post['link']:raise ValueError('Brief belongs to a different article')
     except (ValueError,TypeError,KeyError):
         queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'InvalidBrief','updated_at':now().isoformat(),'published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
@@ -241,13 +262,13 @@ def enqueue(root,post,config):
     try:
         branding=branding_spec(config.get('branding'))
         if branding['enabled']:
-            mode=read(root/'private/cycle-context.json',{}).get('mode','news')
+            mode=mode or 'news'
             branding['mode']=mode
             branding['intro_title']=branding.get('series_titles',{}).get(mode,branding.get('intro_title','Noticias de tecnología'))
             if mode=='experience' and brief.get('series_title')=='Guías de desarrollo':branding['intro_title']='Guías de desarrollo'
     except (ValueError,OSError):
         queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'MissingBrandAsset','published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
-    spec_digest=hashlib.sha256(json.dumps({'brief':digest,'tts':config['tts'],'branding':branding,'extended_video':brief['extended_video'],'article_cover_source':brief.get('article_cover_source'),'renderer_version':10},sort_keys=True).encode()).hexdigest()
+    spec_digest=hashlib.sha256(json.dumps({'brief':digest,'tts':config['tts'],'branding':branding,'extended_video':brief['extended_video'],'article_cover_source':brief.get('article_cover_source'),'renderer_version':11},sort_keys=True).encode()).hexdigest()
     previous=queue['jobs'].get(key,{})
     if previous.get('status')=='ready_for_review' and previous.get('render_spec_sha256')==spec_digest and (output/'video.mp4').is_file() and hashlib.sha256((output/'video.mp4').read_bytes()).hexdigest()==previous.get('video_sha256'):return previous
     job={'post_id':post['id'],'article_url':post['link'],'status':'rendering','brief_sha256':digest,'render_spec_sha256':spec_digest,'updated_at':now().isoformat(),'output':str(output),'published':False}

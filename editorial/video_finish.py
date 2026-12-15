@@ -50,7 +50,7 @@ def brand_card(config,brief,path,outro=False):
 def intro_timeline(scenes,config):
     """Replace the first second of body visuals; never add time to the voice."""
     timeline=[dict(scene) for scene in scenes]
-    if not config.get('enabled'):return timeline
+    if not config.get('enabled') or config.get('mode')=='news':return timeline
     duration=config['intro_seconds']
     if len(timeline)<2 or sum(s['duration'] for s in timeline[1:])<duration:
         raise ValueError('Narrated body is too short for the logo overlay')
