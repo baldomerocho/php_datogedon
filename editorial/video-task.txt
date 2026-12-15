@@ -1,5 +1,5 @@
 REGLA DE TONO: noticias y experiencias cuentan hechos, decisiones y desenlaces.
-No imponer acciones al espectador ni cerrar con preguntas o moralejas.
+No imponer acciones al espectador ni cerrar la narración con preguntas o moralejas.
 
 
 PREPARACIÓN DE VIDEO PARA @datogedon:
@@ -18,7 +18,8 @@ cronología para el artículo cuando aporten. El corto concluye con el resultado
 hablada al blog ni tareas para el espectador.
 En noticias ampliadas aplica news-desk.txt: usuarios de IA, móviles y empresas
 también son audiencia. No convertir cada tema en consejo para programadores.
-Después de publicar y verificar el artículo prepara private/video-brief-ID.json.
+Para una noticia descartada, guarda solo el registro video_skipped indicado en news-task.txt.
+Para cada video seleccionado, después de publicar y verificar el artículo prepara private/video-brief-ID.json.
 Usa SOLO el artículo ya público y sus fuentes verificadas, nunca conversaciones
 ni evidencia original. No añadas afirmaciones que no estén en ese texto.
 El padre genera MP4 vertical con voz Gemini en español latino, gráficos y subtítulos.
@@ -58,10 +59,13 @@ Pero hay un detalle». Mantén visible el alcance de la prueba y explica ensegui
 el matiz; no sugieras que todo proyecto obtiene ese resultado. Evita abrir con
 jerga como nightly o frontend sin contexto; introdúcela después en lenguaje claro.
 El «chisme» es el hecho que despierta curiosidad, nunca un rumor o exageración.
-Después del gancho el padre superpone una intro visual de un segundo con el logo mientras empieza
-la siguiente frase: no escribas una pausa, saludo o frase de presentación para el logo. Noticias
-usan una entrada visual rápida y un identificador sonoro original de menos de medio segundo,
-por debajo de la voz. Experiencias con IA conservan una entrada tranquila y sin ese sonido.
+La primera escena abre con la evidencia más llamativa y demostrable. Antes, Kling
+abría con «Kling abrió a suscriptores…» y el reloj aparecía en la tercera escena.
+Ahora abre con «El reloj de Kling salta dos minutos en un segundo» y muestra ambos
+contadores desde el fotograma cero. Después explica la muestra y el acceso.
+Evita frases en espejo y «X puede…, Y puede…».
+Solo experiencias superponen un segundo de logo tras el gancho. En noticias la
+marca pequeña va en cabecera y el cuerpo empieza directamente bajo la voz.
 El resto desarrolla el
 contenido. El padre muestra el logo y «Comparte» sobre los últimos segundos de la
 voz, acompañado de «Sigue a @datogedon» o la guía completa relacionada si ya está
@@ -230,9 +234,13 @@ visualizaciones, tiempo medio, finalización, compartidos y seguidores obtenidos
 Datos ausentes son null; no atribuyas causalidad a la música con un solo video ni
 inventes retención de cuentas ajenas. Compara varias piezas de duración/tema similares.
 
-IDENTIDAD VISUAL: superficies, tipografía, separadores e intro/outro en escala
-de grises. El render aplica un acento puntual solo a una cifra o comparación clave;
-no llenar tarjetas de colores ni añadir color decorativo. Conservar logo original.
+El titular y la evidencia deben leerse en silencio desde el fotograma cero.
+Elige topic_color (rust, php, node, typescript, claude, openai, google, apple,
+microsoft o teal) o deja que el render lo derive del tema. Fondo oscuro neutro.
+Cierra el texto del caption y de cada descripción de destino con una pregunta
+específica del dato mostrado, antes de fuentes, URL o hashtags. Ejemplo:
+«¿Qué otro contador revisarías para detectar un salto de tiempo en Kling?».
+Evita «¿Qué opinas?» y «¿Lo usarías?». Esa pregunta nunca se narra.
 
 DISTRIBUCIÓN EN TRES PLATAFORMAS:
 El maestro de voz se reutiliza como TikTok, YouTube Short e Instagram Reel; Facebook

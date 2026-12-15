@@ -385,7 +385,49 @@ class VideoDrafts(unittest.TestCase):
         self.assertTrue(all(measure(line,size)<=790 for line in lines))
         with self.assertRaises(ValueError):fit_headline('X'*100,measure)
     def brief(self):
-        return {'post_id':1,'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change and its scope without adding unsupported claims.']} for _ in range(3)]}
+        return {'post_id':1,'caption':'¿Qué dato del contador revisarías primero?', 'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change and its scope without adding unsupported claims.']} for _ in range(3)]}
+    def test_topic_palette_and_contrast(self):
+        from topic_colors import COLORS,topic_color
+        b=self.brief()
+        for name,color in COLORS.items():
+            b['cover_title']=name.upper()
+            self.assertEqual(topic_color(b),color)
+            rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
+            luminance=sum(w*((c+.055)/1.055)**2.4 for w,c in zip((.2126,.7152,.0722),rgb))
+            self.assertGreaterEqual((luminance+.05)/(((36/255+.055)/1.055)**2.4+.05),4.5)
+        b['cover_title']='Kling';self.assertEqual(topic_color(b),COLORS['teal'])
+        b['topic_color']='php';self.assertEqual(topic_color(b),COLORS['php'])
+
+    def test_news_hook_and_caption(self):
+        from video import validate
+        b=self.brief()
+        with self.assertRaisesRegex(ValueError,'audience_hook'):validate(b,news=True)
+        b['audience_hook']='Esto le interesa a montadores porque ahora pueden detectar saltos de tiempo.'
+        validate(b,news=True)
+        for caption in ['¿Qué opinas?', '¿Lo usarías?', 'https://example.org ¿Qué contador revisarías primero?', '¿Qué opinas de esto?']:
+            b['caption']=caption
+            with self.assertRaisesRegex(ValueError,'caption'):validate(b,news=True)
+        b['caption']='¿Qué contador revisarías primero? Fuentes: https://example.org #Kling'
+        validate(b,news=True)
+        b['scenes'][1]['chunks'].append('¿Qué contador revisarías primero?')
+        with self.assertRaisesRegex(ValueError,'narración'):validate(b,news=True)
+
+    def test_news_slots_handle_retries_skips_and_local_midnight(self):
+        from media_pipeline import news_decision,problems
+        b=self.brief()
+        b['audience_hook']='Esto le interesa a montadores porque ahora pueden detectar saltos de tiempo.'
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'private').mkdir()
+            with patch('media_pipeline.now',return_value=datetime.fromisoformat('2026-12-15T05:59:00+00:00')):
+                skipped=news_decision(root,1,{'video_skipped':'Sin evidencia visual'},1)
+                self.assertEqual(problems({'video_jobs':[skipped]}),[])
+                first=news_decision(root,2,b,1)
+                self.assertEqual(first['status'],'selected')
+                self.assertEqual(first,news_decision(root,2,b,1))
+                self.assertEqual(news_decision(root,3,b,1)['status'],'video_skipped')
+            with patch('media_pipeline.now',return_value=datetime.fromisoformat('2026-12-15T06:00:00+00:00')):
+                self.assertEqual(news_decision(root,4,b,1)['status'],'selected')
+
     def test_real_video_brief_validates_without_external_runtime(self):
         from video import validate
         self.assertEqual(validate(self.brief())['post_id'],1)
@@ -645,6 +687,8 @@ class VideoFinishing(unittest.TestCase):
             config={'enabled':True,'mode':mode,'intro_seconds':1,'outro_seconds':3}
             result=outro_timeline(intro_timeline(original,config),config)
             self.assertEqual(sum(s['frame_count'] for s in result),378)
+            if mode=='news':
+                self.assertFalse(any(s['kind']=='intro' for s in result));continue
             intro=next(s for s in result if s['kind']=='intro')
             self.assertEqual((intro['start_frame'],intro['frame_count']),(126,30))
             self.assertEqual(intro['brand_style'],mode)
@@ -887,6 +931,9 @@ class PublishingRecovery(unittest.TestCase):
                 write(root/'private/cycle-context.json',{'key':'2026-12-05:news:0600','mode':'news'})
                 write(success_path(root),{'date':'2026-12-05','post_ids':[22],'media_pending':True})
                 post={'id':22,'status':'publish','link':'https://example.invalid/story','featured_media':0}
+                brief=VideoDrafts().brief()
+                brief.update(post_id=22,article_url=post['link'],audience_hook='Esto le interesa a editores porque ahora pueden comparar los contadores.')
+                write(root/'private/video-brief-22.json',brief)
                 class WP:
                     def __init__(self,*args):pass
                     def get(self,path):return post,1

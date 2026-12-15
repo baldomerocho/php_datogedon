@@ -98,3 +98,12 @@ Usa event_kind major_security_incident/widespread_outage/major_release/urgent_re
 Fuentes HTTPS de dos dominios, realmente independientes. Ejecuta check-post.py
 con --kind news --state-dir de este ciclo antes de publicar. Las acusaciones o
 política incierta siguen requiriendo revisión humana; no se exceptúan por urgencia.
+
+Antes de producir video, compara las candidatas por público concreto, consecuencia
+verificable y evidencia que se entienda en un teléfono. Reserva cupos para las
+mejores, incluso si quedan ventanas posteriores. Consulta private/news-short-decisions.json
+y video.daily_news_limit (3 por defecto). En el brief escribe audience_hook:
+«Esto le interesa a ___ porque ahora ___». Precisa el público hispanohablante
+cuando aplique. Si falta un destinatario real, una prueba visual clara o un cupo,
+publica solo el artículo y guarda private/video-brief-ID.json con post_id,
+article_url y video_skipped (motivo concreto). En ese caso omite el plan social.

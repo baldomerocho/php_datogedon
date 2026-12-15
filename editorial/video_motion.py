@@ -14,7 +14,7 @@ def placement_delays(visual,data=None):
 def placement_cues(scenes,visuals,data=None):
     data=data or {};cues=[]
     for scene in scenes:
-        if scene['kind'] in ('intro','outro'):continue
+        if scene['kind'] in ('hook','intro','outro'):continue
         for index,delay in enumerate(placement_delays(visuals.get(scene['file']),data.get(scene['file']))):
             if delay+.105<=scene['video_duration']:
                 cues.append({'start':scene['start']+delay,'item':index,'visual':visuals[scene['file']]})
@@ -99,7 +99,8 @@ def encode(output,scenes,visuals,data=None,captions=None):
             settled=image.tobytes()
             for index in range(scene['frame_count']):
                 time=index/30
-                if news and time<.55:
+                if scene['kind']=='hook':pixels=settled
+                elif news and time<.55:
                     from PIL import ImageDraw
                     animated=frame(base,items,time)
                     x=90+round(790*progress(time,0,.48))
