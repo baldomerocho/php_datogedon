@@ -287,6 +287,7 @@ def _locked(root,args,current,day,config,private):
         check_command=shlex.join([sys.executable,str(Path(__file__).with_name('check-post.py')),'--state-dir',str(root)])
         prompt=task.read_text().replace('{{CHECK_POST}}',check_command)+('\nLee private/cycle-context.json: una entrada como máximo, publicación en este ciclo y fecha local de hoy; no reserves días futuros.\n' if cycle else '\nConsulta private/editorial-calendar.json; usa solo sus next_slots para nuevas entradas. No cambies fechas existentes.\n')
         prompt+='\n'+Path(__file__).with_name('common-task.txt').read_text().replace('{{CHECK_POST}}',check_command).replace('{{LINK_CHECK}}',shlex.join([sys.executable,str(Path(__file__).with_name('internal_links.py'))]))
+        if guide:prompt+='\nGuías pendientes de revisión (URLs; conserva cada URL): '+Path(__file__).with_name('guide-refresh.txt').read_text()
         if cycle.get('mode')=='news':prompt+='\n'+Path(__file__).with_name('news-desk.txt').read_text()
         if cycle and config.get('video',{}).get('enabled'):
             video_config=config['video'];capture=[shutil.which('node') or 'node',str(Path(__file__).with_name('capture-evidence.mjs')),'--modules-root',video_config.get('evidence_node_modules',str(Path(__file__).resolve().parent.parent/'node_modules'))]

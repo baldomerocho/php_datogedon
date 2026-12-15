@@ -16,6 +16,9 @@ datogedon/upload-thumbnail y datogedon/find-related-posts.
 
 Usa categorías/etiquetas existentes de wordpress-taxonomies.json; prepara slug,
 extracto, título/descripción Rank Math y palabras clave pertinentes sin repetirlas.
+El título visible tiene como máximo 65 caracteres, sin cifras financieras. Ábrelo
+con el producto o la duda buscada. Antes de verificar, guarda en
+private/title-review-ID.json {"search_prefix":"producto o inicio literal de la consulta"}.
 Cada artículo necesita miniatura propia relacionada WebP 1200x630 <=180 KB, alt
 realmente descriptivo y filename SEO. Si hay herramienta de generación integrada,
 sigue sus instrucciones; no inventes APIs/claves ni contrates servicios nuevos.
@@ -38,8 +41,11 @@ no basta. Añade entre cero y tres enlaces contextuales que amplíen una explica
 no impongas mínimo ni insertes enlaces en código, titulares o textos ya enlazados.
 Usa anclas descriptivas, variadas y naturales. Solo URLs canónicas reales de entradas
 publicadas/indexables; nunca al propio artículo, futuros, borradores o destinos
-repetidos. No reescribas el archivo antiguo para añadir enlaces inversos en este
-experimento. Registra target_id, ancla y razón editorial en el manifiesto privado.
+repetidos. Una vez confirmado el destino público, puedes enlazarlo desde una sola
+guía con tráfico acreditado si resuelve el siguiente paso del lector. Envuelve
+texto existente con un único enlace, conserva todo lo demás y comprueba si ya
+existe. Si falta un mecanismo autorizado para editar esa entrada, deja en el
+manifiesto la URL y el ancla propuestas. Registra target_id, ancla y razón editorial en el manifiesto privado.
 Verifica el borrador con:
 {{CHECK_POST}} --post-id ID --expect draft [--kind news para noticias; --kind guide para guías]
 {{LINK_CHECK}} --post-id ID

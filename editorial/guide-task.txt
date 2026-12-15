@@ -16,6 +16,19 @@ Las source_candidates son puntos de partida, NO referencias ya verificadas.
 Investiga documentación primaria vigente mediante búsqueda web y comprueba versión,
 alcance y fechas. Las noticias no se reciclan como anuncios nuevos.
 
+Parte de la consulta que alguien escribiría («instalar adb en mac», «all in one
+wp migration 6.77»). Registra la consulta en el manifiesto. Abre con la respuesta.
+Documenta sistema y versión probados, pasos verificados, comandos copiables cuando
+procedan, salida esperada y errores frecuentes con su solución. Si no puedes
+comprobar el procedimiento principal, conserva el borrador.
+
+Tarea de actualización: consulta la lista de guías antiguas adjunta. Para una
+entrada pendiente, localiza el slug en el catálogo y lee la guía. Prepara en
+private/guide-refresh/SLUG.json su URL canónica, consulta, título y metadescripción
+reescritos según el contenido verificado. Conserva la URL y la fecha original.
+Esta revisión queda para aplicación editorial sobre el mismo ID; no crees una
+entrada para sustituirla ni repitas propuestas ya preparadas.
+
 CONTENIDO Y MATERIAL DIDÁCTICO OBLIGATORIO:
 - Explica el problema, cuándo aplicar la solución, requisitos, pasos concretos,
   por qué funcionan y cómo comprobar el resultado. Añade fallos comunes y límites

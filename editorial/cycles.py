@@ -14,6 +14,25 @@ def due(current,mode,catch_up=True):
     if current-slot>timedelta(minutes=75 if mode=='news' else 120):return None
     return {'key':slot.strftime('%Y-%m-%d')+':'+mode+':'+slot.strftime('%H%M'),'mode':mode,'slot':slot.isoformat(),'day':slot.date().isoformat(),'author':135 if mode=='news' else None,'publication':'publish_after_checks_same_day','max_posts':1,'weekend':current.weekday()>=5,'news_policy':'extraordinary_only' if mode=='news' and current.weekday()>=5 else 'regular'}
 
+def news_slots_used(work,day,ledger):
+    # Una publicación incierta conserva su cupo hasta poder conciliarla.
+    posts=set()
+    confirmed_cycles=set()
+    for post in read(work/'queue.json',{}).get('posts',[]):
+        date=post.get('remote_date') or post.get('date') or ''
+        if post.get('status') in ('publish','published') and date[:10]==day:
+            posts.add(str(post['post_id']))
+            confirmed_cycles.add(post.get('cycle_key'))
+    uncertain=0
+    for key,record in ledger.items():
+        if not key.startswith(day+':news:') or record['status']=='daily_limit':continue
+        receipt=read(work/'private/cycle-success'/(key+'.json'),{})
+        if receipt:
+            posts.update(str(post_id) for post_id in receipt['post_ids'])
+        elif key not in confirmed_cycles:
+            uncertain+=1
+    return len(posts)+uncertain
+
 def run(root,mode,health=False):
     private=root/'private';private.mkdir(mode=0o700,parents=True,exist_ok=True)
     config=read(root/'editorial-config.json',{})
@@ -39,6 +58,14 @@ def run(root,mode,health=False):
         if previous and (previous['status']!='partial' or previous.get('attempts',1)>=3):return {'stage':'already_attempted','key':cycle['key'],'status':previous['status']}
         work=root/'news' if mode=='news' else root
         if mode=='news':
+            limit=config.get('news',{}).get('daily_limit',2)
+            if type(limit) is not int or limit<0:raise ValueError('news.daily_limit debe ser un entero no negativo')
+            receipt=read(work/'private/cycle-success'/(cycle['key']+'.json'),{})
+            media_retry=previous.get('status')=='partial' and receipt.get('media_pending') and receipt.get('date')==cycle['day']
+            if not media_retry and news_slots_used(work,cycle['day'],ledger)>=limit:
+                ledger[cycle['key']]={'status':'daily_limit','limit':limit}
+                write(private/'cycles.json',ledger)
+                return {'key':cycle['key'],**ledger[cycle['key']]}
             work.mkdir(mode=0o700,exist_ok=True)
             # Share only technical helpers; news never collects private assistant sessions.
             for name in ['wp-mcp-transport.py']:

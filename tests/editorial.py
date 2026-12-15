@@ -212,6 +212,38 @@ class ListPlacementAudio(unittest.TestCase):
             self.assertTrue(changed);self.assertGreaterEqual(min(changed),4800);self.assertLess(max(changed),4800+round(.105*24000));self.assertFalse(report['adds_duration'])
 
 class Cycles(unittest.TestCase):
+    def test_news_quota_before_worker(self):
+        from cycles import run
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            day='2026-12-15'
+            write(root/'news/queue.json',{'posts':[{'post_id':1,'status':'published','date':day},{'post_id':2,'status':'draft','date':day}]})
+            write(root/'private/cycles.json',{day+':news:0600':{'status':'failed'}})
+            with patch('cycles.now',return_value=datetime(2026,12,15,9,tzinfo=TZ)),patch('cycles.execute') as worker:
+                self.assertEqual(run(root,'news')['status'],'daily_limit')
+                worker.assert_not_called()
+            write(root/'editorial-config.json',{'news':{'daily_limit':0}})
+            with patch('cycles.now',return_value=datetime(2026,12,16,9,tzinfo=TZ)):
+                self.assertEqual(run(root,'news')['status'],'daily_limit')
+
+    def test_search_title(self):
+        from editorial_policy import title_problems
+        self.assertFalse(title_problems('¿Tengo que dejar CocoaPods al actualizar a React Native 0.89?','Tengo que dejar CocoaPods'))
+        self.assertFalse(title_problems('ADB '+'x'*61,'ADB'))
+        for title in ('ADB '+'x'*62,'Hoy cambia ADB','ADB factura 3 millones'):
+            self.assertTrue(title_problems(title,'ADB'))
+
+    def test_news_topic_filter(self):
+        from editorial_policy import desk_problems
+        review={'coverage_lane':'tools','topic_kind':'release','affected_market':'Latinoamérica','impact_source':'https://example.invalid/availability','reader_impact':'Puedes instalar la versión en macOS.'}
+        self.assertFalse(desk_problems(review))
+        for kind in ('quarterly_results','forecast','sec','financial_merger'):
+            self.assertTrue(desk_problems(dict(review,topic_kind=kind)))
+        self.assertTrue(desk_problems(dict(review,topic_kind='outage',affected_market='Australia')))
+        self.assertEqual(desk_problems(dict(review,affected_market='Global')),[])
+        self.assertTrue(desk_problems(dict(review,topic_kind='outage',affected_market='Global',affected_product_scope='local')))
+        self.assertEqual(desk_problems(dict(review,topic_kind='outage',affected_market='Global',affected_product_scope='international')),[])
+
     def test_independent_windows_and_no_missed_burst(self):
         from cycles import due
         current=datetime(2026,11,25,11,20,tzinfo=TZ)
@@ -236,13 +268,13 @@ class Cycles(unittest.TestCase):
         self.assertEqual(due(datetime(2026,12,4,9,tzinfo=TZ),'news')['news_policy'],'regular')
     def test_weekend_minor_news_is_rejected_before_publication(self):
         from editorial_policy import desk_problems
-        review={'coverage_lane':'ai'}
+        review={'coverage_lane':'ai','topic_kind':'outage','affected_market':'España','impact_source':'https://status.example.invalid/es','reader_impact':'Se interrumpe el acceso a la herramienta.'}
         self.assertTrue(desk_problems(review,weekend=True))
         review['weekend_exception']={'event_kind':'widespread_outage','why_now':'Una caída confirmada afecta a millones de usuarios en varios países.','primary_source':'https://status.example.invalid/event','independent_source':'https://report.example.invalid/outage'}
         self.assertEqual(desk_problems(review,weekend=True),[])
         review['weekend_exception']['independent_source']='https://status.example.invalid/copied'
         self.assertTrue(desk_problems(review,weekend=True))
-        self.assertEqual(desk_problems({'coverage_lanes_reviewed':['ai','frameworks','markets','mobile']},weekend=True,no_story=True),[])
+        self.assertEqual(desk_problems({'coverage_lanes_reviewed':['ai','frameworks','tools','mobile']},weekend=True,no_story=True),[])
     def test_install_and_publisher_windows_share_schedule(self):
         import importlib.util
         spec=importlib.util.spec_from_file_location('installer',Path(__file__).resolve().parents[1]/'editorial/install-mac.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m)
@@ -882,7 +914,7 @@ class ConcreteEditorialPolicy(unittest.TestCase):
         from editorial_policy import desk_problems
         since='2026-12-04T06:00:00-06:00'
         self.assertTrue(desk_problems({'reviewed_at':since,'coverage_lanes_reviewed':['frameworks']},True,since))
-        self.assertEqual(desk_problems({'reviewed_at':since,'coverage_lanes_reviewed':['ai','mobile','markets','leadership']},True,since),[])
+        self.assertEqual(desk_problems({'reviewed_at':since,'coverage_lanes_reviewed':['ai','mobile','tools','frameworks']},True,since),[])
         self.assertTrue(desk_problems({'reviewed_at':'2026-12-03T06:00:00-06:00','coverage_lane':'ai'},False,since))
     def test_short_case_requires_spoken_payoff_and_mechanism(self):
         from editorial_policy import case_problems
