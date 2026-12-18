@@ -53,6 +53,9 @@ def validate(brief,news=False):
         if scene['visual']=='flow' and (any(not isinstance(data[k],list) or not 1<=len(data[k])<=2 or any(not isinstance(s,str) or len(s)>26 for s in data[k]) for k in ['from','to']) or len(data['condition'])>40 or len(data['check'])>44):raise ValueError('Flow labels overflow safe areas')
         for chunk in scene['chunks']:
             if not isinstance(chunk,str) or not chunk.strip() or len(chunk)>155:raise ValueError('Short caption chunks required')
+    if brief.get('script_version',1)>=4:
+        from video_clips import validate_clips
+        validate_clips(brief)
     words=sum(len(re.findall(r'\w+',c)) for scene in brief['scenes'] for c in scene['chunks'])
     if not 40<=words<=300:raise ValueError('Use a focused 40–300 word script')
     if brief.get('script_version',1)>=3 and words>150:raise ValueError('Shorts should explain one idea, not compress the full article')
@@ -146,7 +149,7 @@ def card(scene,index,total,brief,path):
     for n in range(total):d.rectangle((90+n*width,1173,90+(n+1)*width-9,1179),fill=white if n<=index else stroke)
     im.save(path)
 
-def render(brief,output,tts_config,branding=None):
+def render(brief,output,tts_config,branding=None,remotion=None):
     from gemini_tts import GeminiSpeech
     from video_finish import branding_spec,brand_card,intro_timeline,outro_timeline,news_ident,list_placement_audio,master,verify_mastering,verify_frames
     from extended_catalog import outro_target
@@ -180,48 +183,69 @@ def render(brief,output,tts_config,branding=None):
     with wave.open(str(output/'narration.wav'),'wb') as out:
         out.setnchannels(1);out.setsampwidth(2);out.setframerate(sample_rate);out.writeframes(b''.join(audio_parts))
     (output/'tts-usage.json').write_text(json.dumps(voice.report(),ensure_ascii=False,indent=2))
-    scenes=intro_timeline(scenes,branding)
-    production,ident=news_ident(output/'narration.wav',output/'narration-production.wav',scenes[0]['duration'],branding['enabled'] and branding['mode']=='news')
-    scenes=outro_timeline(scenes,branding)
-    from video_motion import placement_cues
-    visuals={f'scene-{i:02}.png':scene['visual'] for i,scene in enumerate(brief['scenes'])}
-    visual_data={f'scene-{i:02}.png':scene['visual_data'] for i,scene in enumerate(brief['scenes'])}
-    cues=placement_cues(scenes,visuals,visual_data)
-    production,placements=list_placement_audio(production,output/'narration-list-placements.wav',cues)
-    audio_report=master(production,output/'narration-mastered.wav');audio_report['news_ident']=ident;audio_report['list_placements']=placements
-    from video_captions import cues as caption_cues,STYLE as CAPTION_STYLE
-    display_captions=caption_cues(chunks)
-    (output/'captions-display.json').write_text(json.dumps({'source':'measured TTS chunks; evenly spaced words','style':CAPTION_STYLE,'captions':display_captions},ensure_ascii=False,indent=2))
-    srt='\n\n'.join(f"{i+1}\n{timestamp(c['start'])} --> {timestamp(c['end'])}\n{c['text']}" for i,c in enumerate(display_captions))+'\n'
-    (output/'subtitles.srt').write_text(srt)
-    header='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&HCC111111,&HCC111111,0,0,0,0,100,100,0,0,3,13,0,2,100,180,460,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
-    events=[]
-    target=outro_target(brief)
-    if branding['enabled']:
-        header=header.replace('\n\n[Events]','\nStyle: Outro,Arial,44,&H00FFFFFF,&H00FFFFFF,&HCC111111,&HCC111111,0,0,0,0,100,100,0,0,3,13,0,2,100,180,350,1\n\n[Events]')
-    outro_start=next((s['start'] for s in scenes if s['kind']=='outro'),cursor)
-    for c in chunks:
-        text=c['text'].replace('\\','').replace('{','').replace('}','').replace('\n',' ')
-        intervals=[(c['start'],c['end'],'Default')]
-        if branding['enabled'] and c['end']>outro_start:intervals=[(c['start'],min(c['end'],outro_start),'Default'),(max(c['start'],outro_start),c['end'],'Outro')]
-        for start,end,style in intervals:
-            if end>start:events.append(f"Dialogue: 0,{timestamp(start,True)},{timestamp(end,True)},{style},,0,0,0,,{text}")
-    (output/'captions.ass').write_text(header+'\n'.join(events)+'\n')
-    from video_motion import encode
-    motion=encode(output,scenes,visuals,visual_data,captions=display_captions);motion['list_placements']=placements
+    from topic_colors import topic_color
+    clips=None;fallback=None
+    if brief.get('script_version',1)>=4 and remotion:
+        # Real captures on screen. Any failure keeps the article's video: the same scenes render as cards.
+        try:
+            from video_clips import produce
+            clips=produce(brief,output,remotion,topic_color(brief))
+        except Exception as error:
+            fallback={'error':type(error).__name__,'message':str(error)[-700:]};print('Clips renderer failed, using cards: '+fallback['message'],file=sys.stderr)
+    if clips:
+        audio_report=clips['audio'];audio_report['news_ident']=ident={'enabled':False};audio_report['list_placements']=placements={'enabled':False,'events':[]}
+        display_captions=[{'text':' '.join(w['text'] for w in page['words']),'start':page['start'],'end':page['end']} for page in clips['pages']]
+        CAPTION_STYLE={'name':'clips-word-v1','max_words':6,'source':'measured TTS chunks and detected pauses'}
+        (output/'captions-display.json').write_text(json.dumps({'source':CAPTION_STYLE['source'],'style':CAPTION_STYLE,'captions':display_captions},ensure_ascii=False,indent=2))
+        (output/'subtitles.srt').write_text('\n\n'.join(f"{i+1}\n{timestamp(c['start'])} --> {timestamp(c['end'])}\n{c['text']}" for i,c in enumerate(display_captions))+'\n')
+        scenes=clips['scenes'];expected_frames=clips['frames'];duration=clips['duration']
+        motion={'name':'remotion-clips-v1','composition':'DatogedonNewsShortClips','fps':30,'music':False,'list_placements':placements}
+        from extended_catalog import outro_target
+        target=outro_target(brief);branding={**branding,'outro':'article_card'}
+    else:
+        scenes=intro_timeline(scenes,branding)
+        production,ident=news_ident(output/'narration.wav',output/'narration-production.wav',scenes[0]['duration'],branding['enabled'] and branding['mode']=='news')
+        scenes=outro_timeline(scenes,branding)
+        from video_motion import placement_cues
+        visuals={f'scene-{i:02}.png':scene['visual'] for i,scene in enumerate(brief['scenes'])}
+        visual_data={f'scene-{i:02}.png':scene['visual_data'] for i,scene in enumerate(brief['scenes'])}
+        cues=placement_cues(scenes,visuals,visual_data)
+        production,placements=list_placement_audio(production,output/'narration-list-placements.wav',cues)
+        audio_report=master(production,output/'narration-mastered.wav');audio_report['news_ident']=ident;audio_report['list_placements']=placements
+        from video_captions import cues as caption_cues,STYLE as CAPTION_STYLE
+        display_captions=caption_cues(chunks)
+        (output/'captions-display.json').write_text(json.dumps({'source':'measured TTS chunks; evenly spaced words','style':CAPTION_STYLE,'captions':display_captions},ensure_ascii=False,indent=2))
+        srt='\n\n'.join(f"{i+1}\n{timestamp(c['start'])} --> {timestamp(c['end'])}\n{c['text']}" for i,c in enumerate(display_captions))+'\n'
+        (output/'subtitles.srt').write_text(srt)
+        header='[Script Info]\nScriptType: v4.00+\nPlayResX: 1080\nPlayResY: 1920\nWrapStyle: 0\n\n[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\nStyle: Default,Arial,48,&H00FFFFFF,&H00FFFFFF,&HCC111111,&HCC111111,0,0,0,0,100,100,0,0,3,13,0,2,100,180,460,1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n'
+        events=[]
+        target=outro_target(brief)
+        if branding['enabled']:
+            header=header.replace('\n\n[Events]','\nStyle: Outro,Arial,44,&H00FFFFFF,&H00FFFFFF,&HCC111111,&HCC111111,0,0,0,0,100,100,0,0,3,13,0,2,100,180,350,1\n\n[Events]')
+        outro_start=next((s['start'] for s in scenes if s['kind']=='outro'),cursor)
+        for c in chunks:
+            text=c['text'].replace('\\','').replace('{','').replace('}','').replace('\n',' ')
+            intervals=[(c['start'],c['end'],'Default')]
+            if branding['enabled'] and c['end']>outro_start:intervals=[(c['start'],min(c['end'],outro_start),'Default'),(max(c['start'],outro_start),c['end'],'Outro')]
+            for start,end,style in intervals:
+                if end>start:events.append(f"Dialogue: 0,{timestamp(start,True)},{timestamp(end,True)},{style},,0,0,0,,{text}")
+        (output/'captions.ass').write_text(header+'\n'.join(events)+'\n')
+        from video_motion import encode
+        motion=encode(output,scenes,visuals,visual_data,captions=display_captions);motion['list_placements']=placements
+        expected_frames=sum(s['frame_count'] for s in scenes);duration=cursor
     if brief.get('article_cover'):
         from video_evidence import vertical_cover
         vertical_cover(brief,output/'cover.jpg')
     else:subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-ss','1','-i','video.mp4','-frames:v','1','cover.jpg'],cwd=output,check=True,timeout=30)
-    encoded_video=verify_frames(output/'video.mp4',sum(s['frame_count'] for s in scenes))
+    encoded_video=verify_frames(output/'video.mp4',expected_frames)
     audio_report=verify_mastering(audio_report,output/'video.mp4');(output/'audio-mastering.json').write_text(json.dumps(audio_report,indent=2))
     (output/'caption.txt').write_text(brief['caption']+'\n')
     digest=hashlib.sha256((output/'video.mp4').read_bytes()).hexdigest()
-    from topic_colors import topic_color
-    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(cursor,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-topic-v1','surfaces':'grayscale','accent':topic_color(brief),'accent_usage':'headlines_and_key_data'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
-    manifest['branding'].update(narration_continues=True,news_ident=ident)
+    manifest={'post_id':brief['post_id'],'account':brief['account'],'duration_seconds':round(duration,2),'dimensions':[1080,1920],'fps':30,'voice_provider':'gemini','voice_model':voice.model,'voice_name':voice.voice,'synthetic_voice':True,'sources':brief['sources'],'article_url':brief['article_url'],'status':'ready_for_review','published':False,'sha256':digest,'caption_chunks':len(chunks),'music':None,'palette':{'name':'datogedon-topic-v1','surfaces':'grayscale','accent':topic_color(brief),'accent_usage':'headlines_and_key_data'},'motion':motion,'branding':branding,'timeline':scenes,'encoded_video':encoded_video,'audio_mastering':{'integrated_lufs':audio_report['encoded_aac']['input_i'],'true_peak_dbtp':audio_report['encoded_aac']['input_tp'],'two_pass':True}}
+    manifest['branding'].update(narration_continues=not clips,news_ident=ident)
     manifest['extended_video']=target
     manifest['captions_style']=CAPTION_STYLE
+    manifest['renderer']={'name':'remotion-clips' if clips else 'cards','script_version':brief.get('script_version',1),'fallback':fallback}
     manifest['editorial']=brief.get('editorial');manifest['experiment']=brief.get('experiment')
     manifest['visual_assets']=[s['visual_data'] for s in brief['scenes'] if s['visual']=='evidence']
     manifest['cover']={'kind':'vertical_article_cover' if brief.get('article_cover') else 'video_frame','asset':brief.get('article_cover')}
@@ -269,7 +293,10 @@ def enqueue(root,post,config):
             if mode=='experience' and brief.get('series_title')=='Guías de desarrollo':branding['intro_title']='Guías de desarrollo'
     except (ValueError,OSError):
         queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'MissingBrandAsset','published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
-    spec_digest=hashlib.sha256(json.dumps({'brief':digest,'tts':config['tts'],'branding':branding,'extended_video':brief['extended_video'],'article_cover_source':brief.get('article_cover_source'),'renderer_version':11},sort_keys=True).encode()).hexdigest()
+    remotion=config.get('remotion_dir') if brief.get('script_version',1)>=4 else None
+    spec={'brief':digest,'tts':config['tts'],'branding':branding,'extended_video':brief['extended_video'],'article_cover_source':brief.get('article_cover_source'),'renderer_version':11}
+    if remotion:spec['clips']={'project':remotion,'version':1}
+    spec_digest=hashlib.sha256(json.dumps(spec,sort_keys=True).encode()).hexdigest()
     previous=queue['jobs'].get(key,{})
     if previous.get('status')=='ready_for_review' and previous.get('render_spec_sha256')==spec_digest and (output/'video.mp4').is_file() and hashlib.sha256((output/'video.mp4').read_bytes()).hexdigest()==previous.get('video_sha256'):return previous
     job={'post_id':post['id'],'article_url':post['link'],'status':'rendering','brief_sha256':digest,'render_spec_sha256':spec_digest,'updated_at':now().isoformat(),'output':str(output),'published':False}
@@ -281,12 +308,12 @@ def enqueue(root,post,config):
     try:
         with (state/f"render-{key}.log").open('a') as log:
             os.chmod(log.name,0o600)
-            process=subprocess.Popen([str(Path(config['python']).expanduser()),str(Path(__file__).resolve()),'--brief',str(render_brief),'--output',str(output),'--tts-config',str(tts_config_path),'--branding-config',str(branding_config_path)],stdout=log,stderr=log,start_new_session=True)
-            process.wait(timeout=360)
+            process=subprocess.Popen([str(Path(config['python']).expanduser()),str(Path(__file__).resolve()),'--brief',str(render_brief),'--output',str(output),'--tts-config',str(tts_config_path),'--branding-config',str(branding_config_path),*(['--remotion-dir',str(Path(remotion).expanduser())] if remotion else [])],stdout=log,stderr=log,start_new_session=True)
+            process.wait(timeout=1080 if remotion else 360)
         if process.returncode:raise RuntimeError('Local renderer failed')
         manifest=read(output/'manifest.json')
         if not manifest or manifest['post_id']!=post['id'] or manifest.get('published') is not False:raise RuntimeError('Render not verified')
-        job.update(status='ready_for_review',duration_seconds=manifest['duration_seconds'],video_sha256=manifest['sha256'],finished_at=now().isoformat(),experiment=manifest.get('experiment'))
+        job.update(status='ready_for_review',duration_seconds=manifest['duration_seconds'],video_sha256=manifest['sha256'],finished_at=now().isoformat(),experiment=manifest.get('experiment'),renderer=manifest.get('renderer'))
     except Exception as error:
         if process and process.poll() is None:
             os.killpg(process.pid,signal.SIGTERM)
@@ -296,5 +323,5 @@ def enqueue(root,post,config):
     store_job(queue_path,key,job);return job
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--brief',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--tts-config',type=Path,required=True);p.add_argument('--branding-config',type=Path);a=p.parse_args()
-    render(json.loads(a.brief.read_text()),a.output.resolve(),json.loads(a.tts_config.read_text()),json.loads(a.branding_config.read_text()) if a.branding_config else None)
+    p=argparse.ArgumentParser(description=__doc__);p.add_argument('--brief',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--tts-config',type=Path,required=True);p.add_argument('--branding-config',type=Path);p.add_argument('--remotion-dir',type=Path);a=p.parse_args()
+    render(json.loads(a.brief.read_text()),a.output.resolve(),json.loads(a.tts_config.read_text()),json.loads(a.branding_config.read_text()) if a.branding_config else None,a.remotion_dir)

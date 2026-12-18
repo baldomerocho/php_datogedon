@@ -42,6 +42,28 @@ la zona central. No se estira ni se recortan rostros. `cover.jpg` se aplica dond
 la plataforma lo permite. YouTube puede limitar la selección de portada de Shorts
 a su app; se registra esa limitación sin bloquear ni fingir una subida de miniatura.
 
+## Noticias con material real — v4
+
+Los cortos de noticias usan `script_version=4` cuando las fuentes permiten al menos
+dos capturas distintas: todas las escenas son `evidence` y enseñan la página citada
+con la frase que respalda la voz resaltada. Experiencias y guías siguen en v3.
+
+- `capture-evidence.mjs --highlight "frase exacta" --width 480 --scale 3` recorta el
+  párrafo que contiene la frase y guarda sus cajas en el `.png.json`. Con
+  `--scroll-to` graba un recorrido propio de 8 s por la página (PNG + MP4).
+- El brief añade a cada escena `caption` (lo que dice la captura, en español),
+  y opcionalmente `quote`, `highlight`, `focus` y `clip`. El título de escena va en
+  una línea de 30 caracteres.
+- `video_clips.py` mide las pausas de cada fragmento de voz, agrupa los subtítulos
+  por frases, calcula el encuadre de cada captura y monta la composición
+  `DatogedonNewsShortClips` del proyecto indicado en `video.remotion_dir`. El audio
+  se masteriza y se une igual que en el formato de tarjetas.
+- Si el proyecto de Remotion falta o el montaje falla, el mismo brief se monta con
+  tarjetas; `manifest.json` lo indica en `renderer`. Sin `video.remotion_dir` el
+  redactor no recibe estas reglas y todo sigue en v3.
+- Material permitido: capturas y grabaciones propias de páginas citadas e imágenes
+  oficiales de la fuente. No se descarga video de terceros ni música.
+
 ## Evaluación temprana
 
 El manifiesto identifica la tanda mediante `experiment`; no se regeneran videos
