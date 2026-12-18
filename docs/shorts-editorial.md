@@ -9,8 +9,10 @@ al corto. El blog conserva el desarrollo y los antecedentes.
 
 Las experiencias enseñan una situación, evidencia, mecanismo y resultado útil.
 Preferencias personales (por ejemplo Docker o entorno local) aparecen en el corto
-solo cuando cambian esa explicación. Objetivo de prueba 25–40 segundos, hasta 60
-si hace falta; 40–130 palabras, sin acelerar ni rellenar. Cierre hacia un artículo
+solo cuando cambian esa explicación. Objetivo 35–50 segundos, hasta 60 si hace
+falta; orientación 90–135 palabras y en v3 se admiten 60–150, sin acelerar ni
+rellenar. La narración debe entenderse oída una sola vez: protagonista presentado,
+máximo dos cifras habladas por frase, por qué importa y estado actual al cerrar. Cierre hacia un artículo
 o guía ya públicos, después de cumplir la promesa.
 
 ## Recursos visuales
