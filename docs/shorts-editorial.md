@@ -44,10 +44,15 @@ a su app; se registra esa limitación sin bloquear ni fingir una subida de minia
 
 ## Noticias con material real — v4
 
-Los cortos de noticias usan `script_version=4` cuando las fuentes permiten al menos
-dos capturas distintas: todas las escenas son `evidence` y enseñan la página citada
+Los cortos de noticias usan `script_version=4` cuando el artículo cita alguna página
+pública con texto propio: todas las escenas son `evidence` y enseñan la página citada
 con la frase que respalda la voz resaltada. Experiencias y guías siguen en v3.
 
+- El redactor corre aislado y no puede abrir un navegador: indica en cada escena
+  `source_url` y `highlight`, `image_url` o `scroll_to`, y `video_clips.materialize`
+  toma las capturas después. Si la frase no está se muestra la página; si la página
+  no abre, la escena conserva la captura vecina con su fuente; si no abre ninguna,
+  queda en pantalla la nota publicada.
 - `capture-evidence.mjs --highlight "frase exacta" --width 480 --scale 3` recorta el
   párrafo que contiene la frase y guarda sus cajas en el `.png.json`. Con
   `--scroll-to` graba un recorrido propio de 8 s por la página (PNG + MP4).

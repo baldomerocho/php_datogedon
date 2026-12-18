@@ -48,7 +48,9 @@ def distribute(root,wp,posts,config,cycle,guide=False):
             if post.get('status')!='publish':raise ValueError('Existing article is not public')
             if cycle['mode']=='news':
                 brief_path=root/'private'/f"video-brief-{post['id']}.json"
-                if read(brief_path,{}).get('script_version',1)>=4:
+                requested=read(brief_path,{})
+                # Capture files are named after the post: only the brief of this very article may write them.
+                if requested.get('script_version',1)>=4 and requested.get('post_id')==post['id'] and requested.get('article_url')==post['link']:
                     # The sandboxed writer cannot open a browser; captures are taken here, before any check.
                     from video_clips import materialize
                     materialize(brief_path,config['video'])

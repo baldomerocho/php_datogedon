@@ -172,7 +172,7 @@ try{
    }
   }else{
    const element=page.locator(selector).first();
-   await element.waitFor({state:'visible',timeout:10000});const box=await element.boundingBox();
+   await element.waitFor({state:'visible',timeout:10000});
    // A loader or an empty shell is not evidence: wait for real content, then give up.
    let filled=false;
    for(let i=0;i<16&&!filled;i++){
@@ -180,6 +180,7 @@ try{
     if(!filled)await page.waitForTimeout(500);
    }
    if(!filled)throw Error('Source shows no content to an automated browser; choose another source');
+   const box=await element.boundingBox();
    if(!box)throw Error('Choose a readable source excerpt, not a tiny label or an entire long page');
    limits(box.width,box.height,80);
    if(args['image-url'])await element.screenshot({path:output,timeout:15000});
