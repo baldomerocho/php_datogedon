@@ -14,24 +14,31 @@ def due(current,mode,catch_up=True):
     if current-slot>timedelta(minutes=75 if mode=='news' else 120):return None
     return {'key':slot.strftime('%Y-%m-%d')+':'+mode+':'+slot.strftime('%H%M'),'mode':mode,'slot':slot.isoformat(),'day':slot.date().isoformat(),'author':135 if mode=='news' else None,'publication':'publish_after_checks_same_day','max_posts':1,'weekend':current.weekday()>=5,'news_policy':'extraordinary_only' if mode=='news' and current.weekday()>=5 else 'regular'}
 
-def news_slots_used(work,day,ledger):
+def period(hour):return 'am' if hour<13 else 'pm'
+def news_slots_used(work,day,ledger,half=None):
     # Una publicación incierta conserva su cupo hasta poder conciliarla.
-    posts=set()
+    # half='am'|'pm' cuenta solo esa franja. Cada publicación pertenece a una sola:
+    # la de su ciclo si se conoce (recibo o cycle_key), y si no, la de su hora.
+    prefix=day+':news:'
+    posts={}
     confirmed_cycles=set()
     for post in read(work/'queue.json',{}).get('posts',[]):
         date=post.get('remote_date') or post.get('date') or ''
         if post.get('status') in ('publish','published') and date[:10]==day:
-            posts.add(str(post['post_id']))
+            key=post.get('cycle_key') or ''
+            hour=key[-4:-2] if key.startswith(prefix) and key[-4:].isdigit() else date[11:13]
+            posts[str(post['post_id'])]=period(int(hour)) if hour.isdigit() else 'am'
             confirmed_cycles.add(post.get('cycle_key'))
     uncertain=0
     for key,record in ledger.items():
-        if not key.startswith(day+':news:') or record['status']=='daily_limit':continue
+        if not key.startswith(prefix) or record['status']=='daily_limit':continue
+        slot=period(int(key[-4:-2]))
         receipt=read(work/'private/cycle-success'/(key+'.json'),{})
         if receipt:
-            posts.update(str(post_id) for post_id in receipt['post_ids'])
-        elif key not in confirmed_cycles:
+            for post_id in receipt['post_ids']:posts[str(post_id)]=slot
+        elif key not in confirmed_cycles and half in (None,slot):
             uncertain+=1
-    return len(posts)+uncertain
+    return sum(1 for slot in posts.values() if half in (None,slot))+uncertain
 
 def run(root,mode,health=False):
     private=root/'private';private.mkdir(mode=0o700,parents=True,exist_ok=True)
@@ -62,10 +69,17 @@ def run(root,mode,health=False):
             if type(limit) is not int or limit<0:raise ValueError('news.daily_limit debe ser un entero no negativo')
             receipt=read(work/'private/cycle-success'/(cycle['key']+'.json'),{})
             media_retry=previous.get('status')=='partial' and receipt.get('media_pending') and receipt.get('date')==cycle['day']
-            if not media_retry and news_slots_used(work,cycle['day'],ledger)>=limit:
-                ledger[cycle['key']]={'status':'daily_limit','limit':limit}
+            half_limit=config.get('news',{}).get('period_limit')
+            if half_limit is not None and (type(half_limit) is not int or half_limit<0):raise ValueError('news.period_limit debe ser un entero no negativo')
+            half=period(int(cycle['key'][-4:-2]))
+            blocked=None
+            if not media_retry:
+                if news_slots_used(work,cycle['day'],ledger)>=limit:blocked={'status':'daily_limit','limit':limit,'scope':'day'}
+                elif half_limit is not None and news_slots_used(work,cycle['day'],ledger,half)>=half_limit:blocked={'status':'daily_limit','limit':half_limit,'scope':'period','period':half}
+            if blocked:
+                ledger[cycle['key']]=blocked
                 write(private/'cycles.json',ledger)
-                return {'key':cycle['key'],**ledger[cycle['key']]}
+                return {'key':cycle['key'],**blocked}
             work.mkdir(mode=0o700,exist_ok=True)
             # Share only technical helpers; news never collects private assistant sessions.
             for name in ['wp-mcp-transport.py']:

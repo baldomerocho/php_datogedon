@@ -226,6 +226,29 @@ class Cycles(unittest.TestCase):
             with patch('cycles.now',return_value=datetime(2026,12,16,9,tzinfo=TZ)):
                 self.assertEqual(run(root,'news')['status'],'daily_limit')
 
+    def test_news_period_limit(self):
+        from cycles import run
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);day='2026-12-15'
+            write(root/'editorial-config.json',{'news':{'daily_limit':6,'period_limit':3}})
+            write(root/'news/queue.json',{'posts':[{'post_id':i,'status':'published','date':f'{day} 0{6+i}:10:00'} for i in range(3)]})
+            with patch('cycles.now',return_value=datetime(2026,12,15,11,tzinfo=TZ)),patch('cycles.execute') as worker:
+                result=run(root,'news')
+                self.assertEqual((result['status'],result['scope'],result['period'],result['limit']),('daily_limit','period','am',3))
+                worker.assert_not_called()
+            # La tarde tiene su propio cupo: el límite de la mañana no la bloquea.
+            (root/'wp-mcp-transport.py').write_text('')
+            with patch('cycles.now',return_value=datetime(2026,12,15,15,tzinfo=TZ)),patch('cycles.execute',side_effect=RuntimeError('worker')) as worker:
+                try:run(root,'news')
+                except RuntimeError:pass
+                worker.assert_called_once()
+            # Un post del ciclo de las 12:00 publicado a las 13:05 cuenta solo en la mañana.
+            from cycles import news_slots_used
+            write(root/'news/queue.json',{'posts':[{'post_id':9,'status':'published','date':f'{day} 13:05:00','cycle_key':day+':news:1200'}]})
+            write(root/'news/private/cycle-success'/(day+':news:1200.json'),{'post_ids':[9]})
+            ledger={day+':news:1200':{'status':'completed'}}
+            self.assertEqual([news_slots_used(root/'news',day,ledger,h) for h in ('am','pm',None)],[1,0,1])
+
     def test_search_title(self):
         from editorial_policy import title_problems
         self.assertFalse(title_problems('¿Tengo que dejar CocoaPods al actualizar a React Native 0.89?','Tengo que dejar CocoaPods'))
