@@ -55,7 +55,8 @@ def validate(brief,news=False):
             if not isinstance(chunk,str) or not chunk.strip() or len(chunk)>155:raise ValueError('Short caption chunks required')
     words=sum(len(re.findall(r'\w+',c)) for scene in brief['scenes'] for c in scene['chunks'])
     if not 40<=words<=300:raise ValueError('Use a focused 40–300 word script')
-    if brief.get('script_version',1)>=3 and words>130:raise ValueError('Shorts should explain one idea, not compress the full article')
+    if brief.get('script_version',1)>=3 and words>150:raise ValueError('Shorts should explain one idea, not compress the full article')
+    if brief.get('script_version',1)>=3 and words<60:raise ValueError('El guion es demasiado corto para contar la noticia: presenta al protagonista, explica por qué importa y cierra con el estado actual')
     public_text=' '.join([*(c for scene in brief['scenes'] for c in scene['chunks']),*(scene['headline'] for scene in brief['scenes']),*(scene['visual_data'].get(k,'') for scene in brief['scenes'] for k in ['credit','caption']),brief.get('cover_title','')])
     if re.search(r'/Users/|/home/|(?:ghp_|sk-proj-|github_pat_)[A-Za-z0-9_-]{20,}',public_text):raise ValueError('Possible private data in video')
     if news or brief.get('series_title')=='Noticias de tecnología' or brief.get('experiment',{}).get('format')=='news':

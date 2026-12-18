@@ -105,8 +105,8 @@ resultado o estado actual quedó documentado. Si falta una respuesta, corrige el
 Una explicación editorial no demuestra la motivación histórica de la IA; no
 inventes decisiones, código, pruebas ni motivos para completar el relato.
 
-Objetivo experimental: 25–40 s con una idea completa; hasta 60 s si la explicación
-lo exige. Orientación 55–100 palabras; v3 admite 40–130, no rellenar mínimos.
+Objetivo: 35–50 s con una idea completa; hasta 60 s si la explicación lo exige.
+Orientación 90–135 palabras; v3 admite 60–150, no rellenar con repeticiones.
 Recorta contexto secundario y repeticiones, conserva el mecanismo y la condición
 que cambia el sentido. No aceleres la voz para cumplir un tiempo.
 Sin relleno, alarmismo inventado, promesas de rendimiento ni voz imitada. Cada chunk es una frase corta
@@ -262,3 +262,21 @@ la acción concreta, un ejemplo verificable y su límite. No convertir posibilid
 en hechos para evitar el verbo: si algo es condicional o anunciado, indícalo de
 forma precisa una vez. Evita también frases en espejo y eslóganes simétricos
 («Tú pides, la IA cumple», «Menos X, más Y»). Las comparaciones con datos sí aportan.
+
+COMPRENSIÓN AL OÍDO — 18dic2026
+Los cortos de 55–80 palabras dejaban al espectador sin entender la noticia: nombres
+sin presentar, muchas cifras habladas y ningún «por qué importa». Antes de entregar:
+- Presenta cada producto, empresa o fuente poco conocida en su primera mención con
+  una frase corta: «Kling es el generador de video de Kuaishou».
+- Como máximo dos cifras habladas por frase. Las demás van en pantalla. Si una cifra
+  describe un cambio, di cuánto cambió («dos minutos en un segundo») en vez de
+  recitar los valores de antes y después.
+- Nada de «el error», «ese cambio», «la mejora» sin antecedente explícito: nombra
+  el hecho concreto.
+- Elige el ejemplo que se entiende al oírlo una vez; si exige reconstruir una tabla,
+  un marcador o un reloj de oído, cuéntalo como una acción observable.
+- Di con palabras qué significa el hecho para quien usa o sigue ese producto, y
+  cierra con el estado actual o el límite de lo que se sabe (versión preliminar,
+  muestra elegida por sus creadores, fecha de llegada). Es desenlace, no moraleja.
+- Lee la narración sola, sin gráficos ni artículo: quien la oye una vez debe poder
+  contar qué pasó, por qué importa y en qué estado está. Si no, reescribe el cuerpo.

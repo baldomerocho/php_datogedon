@@ -440,7 +440,7 @@ class VideoDrafts(unittest.TestCase):
         self.assertTrue(all(measure(line,size)<=790 for line in lines))
         with self.assertRaises(ValueError):fit_headline('X'*100,measure)
     def brief(self):
-        return {'post_id':1,'caption':'¿Qué dato del contador revisarías primero?', 'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change and its scope without adding unsupported claims.']} for _ in range(3)]}
+        return {'post_id':1,'caption':'¿Qué dato del contador revisarías primero?', 'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change, its scope and its current status without adding unsupported claims to the narration today.']} for _ in range(3)]}
     def test_topic_palette_and_contrast(self):
         from topic_colors import COLORS,topic_color
         b=self.brief()
@@ -498,6 +498,9 @@ class VideoDrafts(unittest.TestCase):
             data={'asset':str(image),'sha256':hashlib.sha256(png).hexdigest(),'source_url':b['sources'][0],'credit':'Synthetic source','kind':'screenshot','caption':'Published example'}
             b['scenes'][0].update(visual='evidence',visual_data=data)
             self.assertIs(validate(b),b)
+            short=json.loads(json.dumps(b))
+            for scene in short['scenes']:scene['chunks']=['Kling opened longer videos to subscribers today and early clips already reach the new maximum length.']
+            with self.assertRaisesRegex(ValueError,'demasiado corto'):validate(short)
             for change in [{'sha256':'wrong'},{'source_url':'https://other.invalid/'},{'kind':'generated_proof'}]:
                 with self.subTest(change=change),self.assertRaises(ValueError):
                     b['scenes'][0]['visual_data']={**data,**change};validate(b)
