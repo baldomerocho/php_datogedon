@@ -47,7 +47,14 @@ def distribute(root,wp,posts,config,cycle,guide=False):
             post=wp.get(f"posts/{summary['id']}?context=edit")[0]
             if post.get('status')!='publish':raise ValueError('Existing article is not public')
             if cycle['mode']=='news':
-                brief=read(root/'private'/f"video-brief-{post['id']}.json",{})
+                brief_path=root/'private'/f"video-brief-{post['id']}.json"
+                requested=read(brief_path,{})
+                # Capture files are named after the post: only the brief of this very article may write them.
+                if requested.get('script_version',1)>=4 and requested.get('post_id')==post['id'] and requested.get('article_url')==post['link']:
+                    # The sandboxed writer cannot open a browser; captures are taken here, before any check.
+                    from video_clips import materialize
+                    materialize(brief_path,config['video'])
+                brief=read(brief_path,{})
                 if brief.get('post_id')!=post['id'] or brief.get('article_url')!=post['link']:
                     raise ValueError('El brief debe corresponder al artículo publicado')
                 decision=news_decision(root,post['id'],brief,config['video'].get('daily_news_limit',3))

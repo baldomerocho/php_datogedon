@@ -440,7 +440,7 @@ class VideoDrafts(unittest.TestCase):
         self.assertTrue(all(measure(line,size)<=790 for line in lines))
         with self.assertRaises(ValueError):fit_headline('X'*100,measure)
     def brief(self):
-        return {'post_id':1,'caption':'¿Qué dato del contador revisarías primero?', 'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change and its scope without adding unsupported claims.']} for _ in range(3)]}
+        return {'post_id':1,'caption':'¿Qué dato del contador revisarías primero?', 'account':'@datogedon','article_url':'https://datogedon.com/synthetic/','sources':['https://example.invalid/source'],'topic_label':'Synthetic technology','date_label':'Synthetic date','source_label':'Synthetic source','scenes':[{'headline':'A concise synthetic headline','visual':'context','visual_data':{'title':'Context','labels':['One','Two']},'chunks':['A synthetic description explaining a verified change, its scope and its current status without adding unsupported claims to the narration today.']} for _ in range(3)]}
     def test_topic_palette_and_contrast(self):
         from topic_colors import COLORS,topic_color
         b=self.brief()
@@ -498,12 +498,137 @@ class VideoDrafts(unittest.TestCase):
             data={'asset':str(image),'sha256':hashlib.sha256(png).hexdigest(),'source_url':b['sources'][0],'credit':'Synthetic source','kind':'screenshot','caption':'Published example'}
             b['scenes'][0].update(visual='evidence',visual_data=data)
             self.assertIs(validate(b),b)
+            short=json.loads(json.dumps(b))
+            for scene in short['scenes']:scene['chunks']=['Kling opened longer videos to subscribers today and early clips already reach the new maximum length.']
+            with self.assertRaisesRegex(ValueError,'demasiado corto'):validate(short)
             for change in [{'sha256':'wrong'},{'source_url':'https://other.invalid/'},{'kind':'generated_proof'}]:
                 with self.subTest(change=change),self.assertRaises(ValueError):
                     b['scenes'][0]['visual_data']={**data,**change};validate(b)
             outside=Path(directory)/'private.png';outside.write_bytes(png)
             b['scenes'][0]['visual_data']={**data,'asset':str(outside)}
             with self.assertRaisesRegex(ValueError,'public evidence'):validate(b)
+    def test_clips_brief_shows_only_sourced_captures(self):
+        import hashlib,struct,zlib
+        from video import validate
+        import video_evidence
+        def chunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+        def png(shade):return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',320,180,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\0'+bytes([shade])*960)*180))+chunk(b'IEND',b'')
+        with tempfile.TemporaryDirectory() as directory,patch.object(video_evidence,'EVIDENCE_ROOT',Path(directory)):
+            root=Path(directory);b=self.brief();b.update(script_version=4,series_title='Noticias de tecnología',audience_hook='Esto le interesa a montadores porque ahora pueden detectar saltos de tiempo.')
+            b['editorial']={'angle':'surprise','promise':'Verified change','payoff':'Explain the change','source_url':b['sources'][0]}
+            def capture(name,shade,**meta):
+                raw=png(shade);(root/name).write_bytes(raw);write(root/(name+'.json'),{**meta,'sha256':hashlib.sha256(raw).hexdigest()})
+                return {'asset':str(root/name),'sha256':hashlib.sha256(raw).hexdigest(),'source_url':b['sources'][0],'credit':'Synthetic source','kind':'screenshot','caption':'Lo que dice la captura'}
+            first=capture('a.png',80,highlights={'exact phrase':[{'x':10,'y':20,'w':200,'h':30}]});second=capture('b.png',160)
+            for index,scene in enumerate(b['scenes']):scene.update(headline='Título corto',visual='evidence',visual_data=dict(second if index else first))
+            b['scenes'][0]['visual_data']['highlight']='exact phrase';b['scenes'][1]['visual_data']['focus']=[.5,.5,.4,.3]
+            self.assertIs(validate(b),b)
+            def broken(change):
+                copy=json.loads(json.dumps(b));change(copy)
+                with self.assertRaises(ValueError):validate(copy)
+            broken(lambda c:c['scenes'][0]['visual_data'].update(highlight='phrase never captured'))
+            broken(lambda c:c['scenes'][1]['visual_data'].update(focus=[.8,.5,.4,.3]))
+            broken(lambda c:c['scenes'][0].update(headline='Un título que no cabe en una sola línea del video'))
+            broken(lambda c:c['scenes'][1].update(visual='metric',visual_data={'value':'1','detail':'d','scope':'s','note':'n'}))
+            broken(lambda c:c.update(series_title='Experiencias con IA'))
+            # A recording is accepted only when the capture helper made it for that same capture.
+            clip=root/'b.mp4';clip.write_bytes(b'synthetic clip');digest=hashlib.sha256(b'synthetic clip').hexdigest()
+            broken(lambda c:c['scenes'][1]['visual_data'].update(clip=str(clip),clip_sha256=digest))
+            write(root/'b.png.json',{'clip_sha256':digest,'own_recording':True,'sha256':second['sha256']})
+            b['scenes'][1]['visual_data'].pop('focus');b['scenes'][1]['visual_data'].update(clip=str(clip),clip_sha256=digest)
+            self.assertIs(validate(b),b)
+            # Metadata left by an earlier capture of the same name must not describe this image.
+            write(root/'a.png.json',{'sha256':'older file','highlights':{'exact phrase':[{'x':10,'y':20,'w':200,'h':30}]}})
+            with self.assertRaisesRegex(ValueError,'highlight'):validate(b)
+    def test_parent_takes_the_captures_a_news_brief_asks_for(self):
+        import hashlib
+        from video_clips import materialize
+        import video_evidence
+        with tempfile.TemporaryDirectory() as directory,patch.object(video_evidence,'EVIDENCE_ROOT',Path(directory)/'evidence'):
+            root=Path(directory);source='https://example.org/announcement';calls=[]
+            def data(**extra):return {'source_url':source,'credit':'Example · 16 dic 2026','caption':'Lo que dice',**extra}
+            brief={'script_version':4,'post_id':7,'article_url':'https://datogedon.com/x/','sources':[source],'scenes':[
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')},
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')},
+                {'visual':'evidence','visual_data':data(highlight='a phrase that is not there')},
+                {'visual':'evidence','visual_data':data(scroll_to='another exact phrase')},
+                {'visual':'evidence','visual_data':data(image_url='https://example.org/panel.png',focus=[.5,.5,.4,.3])},
+                {'visual':'evidence','visual_data':{**data(highlight='never requested'),'source_url':'https://uncited.invalid/'}},
+                {'visual':'evidence','visual_data':data(asset='/already/there.png',sha256='kept')}]}
+            def take(arguments,target,config,seconds=120):
+                calls.append(arguments)
+                if 'a phrase that is not there' in arguments:return None,'Not found in the source as written: a phrase that is not there'
+                meta={'asset':str(target),'sha256':hashlib.sha256(str(arguments).encode()).hexdigest(),'kind':'source_image' if '--image-url' in arguments else 'screenshot'}
+                if '--scroll-to' in arguments:meta.update(clip=str(target).replace('.png','.mp4'),clip_sha256='clip')
+                return meta,None
+            path=root/'brief.json';write(path,brief);result=materialize(path,{},take);scenes=[s['visual_data'] for s in result['scenes']]
+            self.assertEqual(read(path),result)
+            self.assertEqual(scenes[0]['asset'],scenes[1]['asset']);self.assertEqual(scenes[0]['highlight'],'an exact phrase of the page')
+            # A missing phrase shows the page itself and keeps what was asked for the record.
+            self.assertNotIn('highlight',scenes[2]);self.assertEqual(scenes[2]['requested_highlight'],'a phrase that is not there');self.assertIn('Not found',scenes[2]['capture_note'])
+            self.assertTrue(scenes[2]['asset'].endswith('-page.png'))
+            self.assertEqual(scenes[3]['clip_sha256'],'clip');self.assertEqual(scenes[4]['kind'],'source_image');self.assertEqual(scenes[4]['focus'],[.5,.5,.4,.3])
+            # An uncited page is never opened: the scene keeps a neighbour's capture.
+            self.assertEqual(scenes[5]['source_url'],source);self.assertEqual(scenes[5]['requested_source_url'],'https://uncited.invalid/');self.assertEqual(scenes[6]['sha256'],'kept')
+            self.assertEqual(sum('--highlight' in c for c in calls),2);self.assertTrue(all(c[:2]==['--url',source] for c in calls))
+            before=len(calls);materialize(path,{},take);self.assertEqual(len(calls),before+0)
+            # A page that never opens borrows the nearest capture together with its own source and caption.
+            blocked='https://blocked.example/review'
+            brief={'script_version':4,'post_id':8,'article_url':'https://datogedon.com/y/','sources':[source,blocked],'scenes':[
+                {'visual':'evidence','visual_data':{'source_url':blocked,'credit':'Blocked','caption':'Lo que dice el medio','highlight':'a quote nobody can capture'}},
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')}]}
+            def walled(arguments,target,config,seconds=120):
+                return (None,'Source requires interactive access; choose another source') if blocked in arguments else take(arguments,target,config,seconds)
+            write(path,brief);first=materialize(path,{},walled)['scenes'][0]['visual_data']
+            self.assertEqual((first['source_url'],first['caption'],first['highlight']),(source,'Lo que dice','an exact phrase of the page'))
+            self.assertEqual(first['requested_source_url'],blocked);self.assertIn('interactive',first['capture_note'])
+            # When no cited page opens at all, the published note is what stays on screen.
+            brief['sources']=[blocked];brief['cover_title']='El titular de la nota'
+            for scene in brief['scenes']:scene['visual_data']={'source_url':blocked,'credit':'Blocked','caption':'Lo que dice el medio','highlight':'a quote nobody can capture'}
+            write(path,brief);both=[s['visual_data'] for s in materialize(path,{},walled)['scenes']]
+            self.assertEqual([(d['source_url'],d['credit'],d['caption']) for d in both],[('https://datogedon.com/y/','Datogedon','El titular de la nota')]*2)
+            self.assertTrue(all('highlight' not in d and d['asset'].endswith('8-article.png') for d in both))
+    def test_caption_pages_keep_phrases_together(self):
+        from video_clips import caption_pages,LINKING,bare
+        text='Todo lo que se crea con esas funciones queda marcado como hecho con IA. Illustrator e InDesign lo recibirán en enero.'
+        words=[{'text':w,'start':i,'end':i+1} for i,w in enumerate(text.split())]
+        pages=caption_pages(words);shown=[' '.join(w['text'] for w in p['words']) for p in pages]
+        self.assertEqual(' '.join(shown),text)
+        self.assertEqual(shown[:4],['Todo lo que se crea','con esas funciones','queda marcado','como hecho con IA.'])
+        for page,line in zip(pages,shown):
+            self.assertLessEqual(len(line),26);self.assertGreater(len(page['words']),1)
+            self.assertNotIn(bare(page['words'][-1]['text']),LINKING)
+            self.assertEqual((page['start'],page['end']),(page['words'][0]['start'],page['words'][-1]['end']))
+        # A lone last word joins the page before it, also when the phrase has only two pages.
+        for phrase,expected in [('apaga toda la IA generativa de Photoshop.',['apaga toda la IA','generativa de Photoshop.']),('usarlas por las normas siempre.',['usarlas por las normas','siempre.']),('Adobe lo confirmó ayer.',['Adobe lo confirmó ayer.'])]:
+            got=[' '.join(w['text'] for w in p['words']) for p in caption_pages([{'text':w,'start':i,'end':i+1} for i,w in enumerate(phrase.split())])]
+            self.assertEqual(' '.join(got),phrase)
+            if expected[-1]!='siempre.':self.assertEqual(got,expected)
+    def test_word_times_follow_measured_pauses(self):
+        from video_clips import word_times
+        words=word_times('Viene marcada, y al quitarla queda gris.',10,[(.1,1.0),(1.4,3.0)],3.2)
+        self.assertEqual([w['text'] for w in words][:2],['Viene','marcada,'])
+        self.assertAlmostEqual(words[0]['start'],10.1);self.assertAlmostEqual(words[1]['end'],11.0)
+        self.assertAlmostEqual(words[2]['start'],11.4);self.assertAlmostEqual(words[-1]['end'],13.0)
+        even=word_times('Sin pausas medidas aquí',0,[],2.0)
+        self.assertAlmostEqual(even[-1]['end'],2.0)
+    def test_capture_layout_keeps_text_legible(self):
+        from video_clips import doc_layout,FRAME,PAD
+        line={'x':0,'y':900,'w':1100,'h':60}
+        text=doc_layout(1200,1377,[line]);self.assertAlmostEqual(text['k1'],(FRAME-2*PAD)/1200,3);self.assertEqual(text['height'],640);self.assertLess(text['k0'],text['k1'])
+        wide=doc_layout(900,500,[{'x':100,'y':200,'w':300,'h':24}]);self.assertGreater(wide['k1'],(FRAME-2*PAD)/900)
+        zone=doc_layout(2560,1120,[{'x':1331,'y':627,'w':1024,'h':325}],True);self.assertGreater(zone['k1'],(FRAME-2*PAD)/2560)
+        plain=doc_layout(2000,3000,None);self.assertLessEqual(plain['height'],640);self.assertLessEqual(3000*plain['k1'],640)
+    def test_clips_render_passes_the_project_only_for_v4(self):
+        from video import enqueue
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d);b=self.brief();b['article_url']='https://datogedon.com/synthetic/';write(root/'private/video-brief-1.json',b)
+            config={'state_dir':str(root/'state'),'output_dir':str(root/'output'),'python':sys.executable,'tts':{},'remotion_dir':str(root/'remotion')}
+            post={'id':1,'status':'publish','slug':'synthetic','link':'https://datogedon.com/synthetic/'}
+            with patch('video.subprocess.Popen') as renderer:
+                renderer.return_value.returncode=1;renderer.return_value.poll.return_value=1
+                enqueue(root,post,config)
+            self.assertNotIn('--remotion-dir',renderer.call_args.args[0])
     def test_v3_requires_real_visual_and_documented_hook(self):
         from video import validate
         b=self.brief();b['script_version']=3
