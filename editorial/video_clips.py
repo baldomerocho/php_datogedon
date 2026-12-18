@@ -62,7 +62,6 @@ def validate_clips(brief):
         if 'clip' in data:clip_file(data);clips+=1
     uses={}
     for scene in scenes:uses[scene['visual_data']['sha256']]=uses.get(scene['visual_data']['sha256'],0)+1
-    if len(uses)<2:raise ValueError('Usa al menos dos capturas distintas')
     if clips>2:raise ValueError('Dos escenas con clip como máximo')
 
 def capture(arguments,target,config,seconds=120):
@@ -117,10 +116,22 @@ def materialize(path,config,take=capture):
         if request[0]=='scroll' and meta.get('clip'):data.update(clip=meta['clip'],clip_sha256=meta['clip_sha256'])
     # A page that cannot be opened at all: the scene keeps the nearest capture on screen, with that
     # capture's own source, credit and caption, so nothing is shown under another page's name.
+    def missing():return [scene for scene in brief['scenes'] if isinstance(scene,dict) and isinstance(scene.get('visual_data'),dict) and not scene['visual_data'].get('asset')]
     shown=[i for i,scene in enumerate(brief['scenes']) if isinstance(scene,dict) and isinstance(scene.get('visual_data'),dict) and scene['visual_data'].get('asset')]
+    if not shown and missing() and isinstance(brief.get('article_url'),str):
+        # No cited page opens for an automated browser: the published note itself is what stays on screen.
+        for selector in ('article','main','body'):
+            meta,_=take(['--url',brief['article_url'],'--credit','Datogedon','--selector',selector,'--width','480','--scale','3'],EVIDENCE_ROOT/f"{brief.get('post_id')}-article.png",config)
+            if meta:break
+        if meta:
+            scene=missing()[0];data=scene['visual_data']
+            kept={'requested_'+key:data[key] for key in ('source_url','highlight','image_url','scroll_to','focus') if key in data}
+            scene['visual_data']={**kept,'asset':meta['asset'],'sha256':meta['sha256'],'kind':meta['kind'],'source_url':brief['article_url'],'credit':'Datogedon',
+                                  'caption':str(brief.get('cover_title') or 'La nota completa')[:60]}
+            shown=[brief['scenes'].index(scene)];changed=True
     for index,scene in enumerate(brief['scenes']):
         data=scene.get('visual_data') if isinstance(scene,dict) else None
-        if not shown or not isinstance(data,dict) or data.get('asset') or data.get('source_url') not in cited:continue
+        if not shown or not isinstance(data,dict) or data.get('asset'):continue
         donor=brief['scenes'][min(shown,key=lambda i:(abs(i-index),i>index))]['visual_data']
         kept={'requested_'+key:data[key] for key in ('source_url','highlight','image_url','scroll_to') if key in data}
         if 'capture_note' in data:kept['capture_note']=data['capture_note']

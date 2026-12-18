@@ -530,7 +530,6 @@ class VideoDrafts(unittest.TestCase):
             broken(lambda c:c['scenes'][1]['visual_data'].update(focus=[.8,.5,.4,.3]))
             broken(lambda c:c['scenes'][0].update(headline='Un título que no cabe en una sola línea del video'))
             broken(lambda c:c['scenes'][1].update(visual='metric',visual_data={'value':'1','detail':'d','scope':'s','note':'n'}))
-            broken(lambda c:[scene.update(visual_data=dict(second)) for scene in c['scenes']])
             broken(lambda c:c.update(series_title='Experiencias con IA'))
             # A recording is accepted only when the capture helper made it for that same capture.
             clip=root/'b.mp4';clip.write_bytes(b'synthetic clip');digest=hashlib.sha256(b'synthetic clip').hexdigest()
@@ -569,7 +568,8 @@ class VideoDrafts(unittest.TestCase):
             self.assertNotIn('highlight',scenes[2]);self.assertEqual(scenes[2]['requested_highlight'],'a phrase that is not there');self.assertIn('Not found',scenes[2]['capture_note'])
             self.assertTrue(scenes[2]['asset'].endswith('-page.png'))
             self.assertEqual(scenes[3]['clip_sha256'],'clip');self.assertEqual(scenes[4]['kind'],'source_image');self.assertEqual(scenes[4]['focus'],[.5,.5,.4,.3])
-            self.assertNotIn('asset',scenes[5]);self.assertEqual(scenes[6]['sha256'],'kept')
+            # An uncited page is never opened: the scene keeps a neighbour's capture.
+            self.assertEqual(scenes[5]['source_url'],source);self.assertEqual(scenes[5]['requested_source_url'],'https://uncited.invalid/');self.assertEqual(scenes[6]['sha256'],'kept')
             self.assertEqual(sum('--highlight' in c for c in calls),2);self.assertTrue(all(c[:2]==['--url',source] for c in calls))
             before=len(calls);materialize(path,{},take);self.assertEqual(len(calls),before+0)
             # A page that never opens borrows the nearest capture together with its own source and caption.
@@ -582,6 +582,12 @@ class VideoDrafts(unittest.TestCase):
             write(path,brief);first=materialize(path,{},walled)['scenes'][0]['visual_data']
             self.assertEqual((first['source_url'],first['caption'],first['highlight']),(source,'Lo que dice','an exact phrase of the page'))
             self.assertEqual(first['requested_source_url'],blocked);self.assertIn('interactive',first['capture_note'])
+            # When no cited page opens at all, the published note is what stays on screen.
+            brief['sources']=[blocked];brief['cover_title']='El titular de la nota'
+            for scene in brief['scenes']:scene['visual_data']={'source_url':blocked,'credit':'Blocked','caption':'Lo que dice el medio','highlight':'a quote nobody can capture'}
+            write(path,brief);both=[s['visual_data'] for s in materialize(path,{},walled)['scenes']]
+            self.assertEqual([(d['source_url'],d['credit'],d['caption']) for d in both],[('https://datogedon.com/y/','Datogedon','El titular de la nota')]*2)
+            self.assertTrue(all('highlight' not in d and d['asset'].endswith('8-article.png') for d in both))
     def test_caption_pages_keep_phrases_together(self):
         from video_clips import caption_pages,LINKING,bare
         text='Todo lo que se crea con esas funciones queda marcado como hecho con IA. Illustrator e InDesign lo recibirán en enero.'
