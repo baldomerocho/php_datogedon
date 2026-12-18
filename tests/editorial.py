@@ -226,6 +226,19 @@ class Cycles(unittest.TestCase):
             with patch('cycles.now',return_value=datetime(2026,12,16,9,tzinfo=TZ)):
                 self.assertEqual(run(root,'news')['status'],'daily_limit')
 
+    def test_news_period_limit(self):
+        from cycles import run
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);day='2026-12-15'
+            write(root/'editorial-config.json',{'news':{'daily_limit':6,'period_limit':3}})
+            write(root/'news/queue.json',{'posts':[{'post_id':i,'status':'published','date':f'{day} 0{6+i}:10:00'} for i in range(3)]})
+            with patch('cycles.now',return_value=datetime(2026,12,15,11,tzinfo=TZ)),patch('cycles.execute') as worker:
+                self.assertEqual(run(root,'news')['status'],'daily_limit')
+                worker.assert_not_called()
+            # La tarde tiene su propio cupo: el límite de la mañana no la bloquea.
+            with patch('cycles.now',return_value=datetime(2026,12,15,15,tzinfo=TZ)),patch('cycles.execute',side_effect=RuntimeError('worker')):
+                with self.assertRaises(Exception):run(root,'news')
+
     def test_search_title(self):
         from editorial_policy import title_problems
         self.assertFalse(title_problems('¿Tengo que dejar CocoaPods al actualizar a React Native 0.89?','Tengo que dejar CocoaPods'))

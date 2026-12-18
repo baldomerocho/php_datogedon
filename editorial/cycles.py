@@ -14,18 +14,21 @@ def due(current,mode,catch_up=True):
     if current-slot>timedelta(minutes=75 if mode=='news' else 120):return None
     return {'key':slot.strftime('%Y-%m-%d')+':'+mode+':'+slot.strftime('%H%M'),'mode':mode,'slot':slot.isoformat(),'day':slot.date().isoformat(),'author':135 if mode=='news' else None,'publication':'publish_after_checks_same_day','max_posts':1,'weekend':current.weekday()>=5,'news_policy':'extraordinary_only' if mode=='news' and current.weekday()>=5 else 'regular'}
 
-def news_slots_used(work,day,ledger):
+def period(hour):return 'am' if hour<13 else 'pm'
+def news_slots_used(work,day,ledger,half=None):
     # Una publicación incierta conserva su cupo hasta poder conciliarla.
+    # half='am'|'pm' cuenta solo esa franja del día.
     posts=set()
     confirmed_cycles=set()
     for post in read(work/'queue.json',{}).get('posts',[]):
         date=post.get('remote_date') or post.get('date') or ''
-        if post.get('status') in ('publish','published') and date[:10]==day:
+        if post.get('status') in ('publish','published') and date[:10]==day and (not half or period(int(date[11:13] or 0))==half):
             posts.add(str(post['post_id']))
             confirmed_cycles.add(post.get('cycle_key'))
     uncertain=0
     for key,record in ledger.items():
         if not key.startswith(day+':news:') or record['status']=='daily_limit':continue
+        if half and period(int(key[-4:-2]))!=half:continue
         receipt=read(work/'private/cycle-success'/(key+'.json'),{})
         if receipt:
             posts.update(str(post_id) for post_id in receipt['post_ids'])
@@ -62,7 +65,10 @@ def run(root,mode,health=False):
             if type(limit) is not int or limit<0:raise ValueError('news.daily_limit debe ser un entero no negativo')
             receipt=read(work/'private/cycle-success'/(cycle['key']+'.json'),{})
             media_retry=previous.get('status')=='partial' and receipt.get('media_pending') and receipt.get('date')==cycle['day']
-            if not media_retry and news_slots_used(work,cycle['day'],ledger)>=limit:
+            half_limit=config.get('news',{}).get('period_limit')
+            if half_limit is not None and (type(half_limit) is not int or half_limit<0):raise ValueError('news.period_limit debe ser un entero no negativo')
+            half=period(int(cycle['key'][-4:-2]))
+            if not media_retry and (news_slots_used(work,cycle['day'],ledger)>=limit or half_limit is not None and news_slots_used(work,cycle['day'],ledger,half)>=half_limit):
                 ledger[cycle['key']]={'status':'daily_limit','limit':limit}
                 write(private/'cycles.json',ledger)
                 return {'key':cycle['key'],**ledger[cycle['key']]}
