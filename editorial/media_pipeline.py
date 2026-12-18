@@ -47,7 +47,12 @@ def distribute(root,wp,posts,config,cycle,guide=False):
             post=wp.get(f"posts/{summary['id']}?context=edit")[0]
             if post.get('status')!='publish':raise ValueError('Existing article is not public')
             if cycle['mode']=='news':
-                brief=read(root/'private'/f"video-brief-{post['id']}.json",{})
+                brief_path=root/'private'/f"video-brief-{post['id']}.json"
+                if read(brief_path,{}).get('script_version',1)>=4:
+                    # The sandboxed writer cannot open a browser; captures are taken here, before any check.
+                    from video_clips import materialize
+                    materialize(brief_path,config['video'])
+                brief=read(brief_path,{})
                 if brief.get('post_id')!=post['id'] or brief.get('article_url')!=post['link']:
                     raise ValueError('El brief debe corresponder al artículo publicado')
                 decision=news_decision(root,post['id'],brief,config['video'].get('daily_news_limit',3))

@@ -517,7 +517,7 @@ class VideoDrafts(unittest.TestCase):
             root=Path(directory);b=self.brief();b.update(script_version=4,series_title='Noticias de tecnología',audience_hook='Esto le interesa a montadores porque ahora pueden detectar saltos de tiempo.')
             b['editorial']={'angle':'surprise','promise':'Verified change','payoff':'Explain the change','source_url':b['sources'][0]}
             def capture(name,shade,**meta):
-                raw=png(shade);(root/name).write_bytes(raw);write(root/(name+'.json'),meta)
+                raw=png(shade);(root/name).write_bytes(raw);write(root/(name+'.json'),{**meta,'sha256':hashlib.sha256(raw).hexdigest()})
                 return {'asset':str(root/name),'sha256':hashlib.sha256(raw).hexdigest(),'source_url':b['sources'][0],'credit':'Synthetic source','kind':'screenshot','caption':'Lo que dice la captura'}
             first=capture('a.png',80,highlights={'exact phrase':[{'x':10,'y':20,'w':200,'h':30}]});second=capture('b.png',160)
             for index,scene in enumerate(b['scenes']):scene.update(headline='Título corto',visual='evidence',visual_data=dict(second if index else first))
@@ -530,14 +530,58 @@ class VideoDrafts(unittest.TestCase):
             broken(lambda c:c['scenes'][1]['visual_data'].update(focus=[.8,.5,.4,.3]))
             broken(lambda c:c['scenes'][0].update(headline='Un título que no cabe en una sola línea del video'))
             broken(lambda c:c['scenes'][1].update(visual='metric',visual_data={'value':'1','detail':'d','scope':'s','note':'n'}))
-            broken(lambda c:[scene.update(visual_data=dict(first)) for scene in c['scenes']])
+            broken(lambda c:[scene.update(visual_data=dict(second)) for scene in c['scenes']])
             broken(lambda c:c.update(series_title='Experiencias con IA'))
             # A recording is accepted only when the capture helper made it for that same capture.
             clip=root/'b.mp4';clip.write_bytes(b'synthetic clip');digest=hashlib.sha256(b'synthetic clip').hexdigest()
             broken(lambda c:c['scenes'][1]['visual_data'].update(clip=str(clip),clip_sha256=digest))
-            write(root/'b.png.json',{'clip_sha256':digest,'own_recording':True})
+            write(root/'b.png.json',{'clip_sha256':digest,'own_recording':True,'sha256':second['sha256']})
             b['scenes'][1]['visual_data'].pop('focus');b['scenes'][1]['visual_data'].update(clip=str(clip),clip_sha256=digest)
             self.assertIs(validate(b),b)
+            # Metadata left by an earlier capture of the same name must not describe this image.
+            write(root/'a.png.json',{'sha256':'older file','highlights':{'exact phrase':[{'x':10,'y':20,'w':200,'h':30}]}})
+            with self.assertRaisesRegex(ValueError,'highlight'):validate(b)
+    def test_parent_takes_the_captures_a_news_brief_asks_for(self):
+        import hashlib
+        from video_clips import materialize
+        import video_evidence
+        with tempfile.TemporaryDirectory() as directory,patch.object(video_evidence,'EVIDENCE_ROOT',Path(directory)/'evidence'):
+            root=Path(directory);source='https://example.org/announcement';calls=[]
+            def data(**extra):return {'source_url':source,'credit':'Example · 16 dic 2026','caption':'Lo que dice',**extra}
+            brief={'script_version':4,'post_id':7,'article_url':'https://datogedon.com/x/','sources':[source],'scenes':[
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')},
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')},
+                {'visual':'evidence','visual_data':data(highlight='a phrase that is not there')},
+                {'visual':'evidence','visual_data':data(scroll_to='another exact phrase')},
+                {'visual':'evidence','visual_data':data(image_url='https://example.org/panel.png',focus=[.5,.5,.4,.3])},
+                {'visual':'evidence','visual_data':{**data(highlight='never requested'),'source_url':'https://uncited.invalid/'}},
+                {'visual':'evidence','visual_data':data(asset='/already/there.png',sha256='kept')}]}
+            def take(arguments,target,config,seconds=120):
+                calls.append(arguments)
+                if 'a phrase that is not there' in arguments:return None,'Not found in the source as written: a phrase that is not there'
+                meta={'asset':str(target),'sha256':hashlib.sha256(str(arguments).encode()).hexdigest(),'kind':'source_image' if '--image-url' in arguments else 'screenshot'}
+                if '--scroll-to' in arguments:meta.update(clip=str(target).replace('.png','.mp4'),clip_sha256='clip')
+                return meta,None
+            path=root/'brief.json';write(path,brief);result=materialize(path,{},take);scenes=[s['visual_data'] for s in result['scenes']]
+            self.assertEqual(read(path),result)
+            self.assertEqual(scenes[0]['asset'],scenes[1]['asset']);self.assertEqual(scenes[0]['highlight'],'an exact phrase of the page')
+            # A missing phrase shows the page itself and keeps what was asked for the record.
+            self.assertNotIn('highlight',scenes[2]);self.assertEqual(scenes[2]['requested_highlight'],'a phrase that is not there');self.assertIn('Not found',scenes[2]['capture_note'])
+            self.assertTrue(scenes[2]['asset'].endswith('-page.png'))
+            self.assertEqual(scenes[3]['clip_sha256'],'clip');self.assertEqual(scenes[4]['kind'],'source_image');self.assertEqual(scenes[4]['focus'],[.5,.5,.4,.3])
+            self.assertNotIn('asset',scenes[5]);self.assertEqual(scenes[6]['sha256'],'kept')
+            self.assertEqual(sum('--highlight' in c for c in calls),2);self.assertTrue(all(c[:2]==['--url',source] for c in calls))
+            before=len(calls);materialize(path,{},take);self.assertEqual(len(calls),before+0)
+            # A page that never opens borrows the nearest capture together with its own source and caption.
+            blocked='https://blocked.example/review'
+            brief={'script_version':4,'post_id':8,'article_url':'https://datogedon.com/y/','sources':[source,blocked],'scenes':[
+                {'visual':'evidence','visual_data':{'source_url':blocked,'credit':'Blocked','caption':'Lo que dice el medio','highlight':'a quote nobody can capture'}},
+                {'visual':'evidence','visual_data':data(highlight='an exact phrase of the page')}]}
+            def walled(arguments,target,config,seconds=120):
+                return (None,'Source requires interactive access; choose another source') if blocked in arguments else take(arguments,target,config,seconds)
+            write(path,brief);first=materialize(path,{},walled)['scenes'][0]['visual_data']
+            self.assertEqual((first['source_url'],first['caption'],first['highlight']),(source,'Lo que dice','an exact phrase of the page'))
+            self.assertEqual(first['requested_source_url'],blocked);self.assertIn('interactive',first['capture_note'])
     def test_caption_pages_keep_phrases_together(self):
         from video_clips import caption_pages,LINKING,bare
         text='Todo lo que se crea con esas funciones queda marcado como hecho con IA. Illustrator e InDesign lo recibirán en enero.'

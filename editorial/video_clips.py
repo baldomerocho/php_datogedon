@@ -7,6 +7,8 @@ from pathlib import Path
 
 COMPOSITION='DatogedonNewsShortClips'
 FRAME=936;PAD=30;PAUSE=.12;TAIL=1.7
+# The browser upload used for publishing rejects larger files.
+MAX_BYTES=9_500_000;AUDIO_BITRATE=160_000
 # A caption page never ends on one of these: the phrase would be cut before its noun or verb.
 LINKING={'el','la','los','las','un','una','unos','unas','de','del','a','al','en','y','o','e','u','que','con','por','para',
          'su','sus','se','lo','le','les','como','sin','sobre','entre','hasta','desde','es','son','ya','no','ni','si','muy',
@@ -14,26 +16,29 @@ LINKING={'el','la','los','las','un','una','unos','unas','de','del','a','al','en'
 
 def bare(word):return re.sub(r'^\W+|\W+$','',word.lower())
 
-def sidecar(asset):
-    try:data=json.loads(Path(str(asset)+'.json').read_text())
-    except (OSError,ValueError):return {}
-    return data if isinstance(data,dict) else {}
+def located(value):return Path(value).expanduser().resolve()
+
+def sidecar(data):
+    """Capture metadata, only when it describes the reviewed image and not an earlier file of the same name."""
+    try:meta=json.loads(Path(str(located(data['asset']))+'.json').read_text())
+    except (OSError,ValueError,KeyError,TypeError):return {}
+    return meta if isinstance(meta,dict) and meta.get('sha256')==data.get('sha256') else {}
 
 def highlight_boxes(data):
     """Line boxes measured by the capture helper for the phrase this scene points at."""
-    boxes=(sidecar(data['asset']).get('highlights') or {}).get(data.get('highlight'))
+    boxes=(sidecar(data).get('highlights') or {}).get(data.get('highlight'))
     if not isinstance(boxes,list) or not boxes:return None
     if any(not isinstance(b,dict) or any(type(b.get(k)) not in (int,float) or b[k]<0 for k in 'xywh') or b['w']<4 or b['h']<4 for b in boxes):return None
     return [{k:b[k] for k in 'xywh'} for b in boxes]
 
 def clip_file(data):
     from video_evidence import EVIDENCE_ROOT
-    path=Path(data['clip']).expanduser().resolve()
+    path=located(data['clip'])
     if path.suffix!='.mp4' or not path.is_relative_to(EVIDENCE_ROOT.resolve()) or not path.is_file():
         raise ValueError('El clip debe ser la grabación propia guardada en el directorio de evidencia')
     if path.stat().st_size>40*1024*1024:raise ValueError('El clip pesa demasiado')
     if hashlib.sha256(path.read_bytes()).hexdigest()!=data.get('clip_sha256'):raise ValueError('El clip cambió después de la revisión')
-    meta=sidecar(data['asset'])
+    meta=sidecar(data)
     if meta.get('clip_sha256')!=data['clip_sha256'] or not meta.get('own_recording'):
         raise ValueError('El clip debe venir de --scroll-to sobre la misma captura; no se admite video de terceros')
     return path
@@ -58,8 +63,71 @@ def validate_clips(brief):
     uses={}
     for scene in scenes:uses[scene['visual_data']['sha256']]=uses.get(scene['visual_data']['sha256'],0)+1
     if len(uses)<2:raise ValueError('Usa al menos dos capturas distintas')
-    if max(uses.values())>3:raise ValueError('Una misma captura sirve en tres escenas como máximo')
     if clips>2:raise ValueError('Dos escenas con clip como máximo')
+
+def capture(arguments,target,config,seconds=120):
+    """Run the capture helper outside the writer's sandbox; returns its metadata or the reason it failed."""
+    helper=Path(__file__).with_name('capture-evidence.mjs')
+    modules=config.get('evidence_node_modules',str(Path(__file__).resolve().parent.parent/'node_modules'))
+    try:
+        run=subprocess.run([shutil.which('node') or 'node',str(helper),'--modules-root',modules,*arguments,'--output',str(target)],capture_output=True,text=True,timeout=seconds)
+    except (OSError,subprocess.TimeoutExpired) as error:return None,type(error).__name__
+    if run.returncode:
+        reason=next((line for line in run.stderr.splitlines() if line.startswith('Error: ')),'Error: capture failed')
+        return None,reason[7:200]
+    try:return json.loads(run.stdout.strip().splitlines()[-1]),None
+    except (ValueError,IndexError):return None,'Capture helper returned no metadata'
+
+def materialize(path,config,take=capture):
+    """Take the captures a news brief asks for and write their files back into it.
+
+    The writer runs sandboxed and cannot open a browser: it names the cited page and the exact phrase,
+    official image or scroll target. A failed request falls back to the top of the same page, then to
+    a capture another scene already has, so one missing phrase does not cost the whole video."""
+    from video_evidence import EVIDENCE_ROOT
+    brief=json.loads(Path(path).read_text())
+    if not isinstance(brief,dict) or brief.get('script_version',1)<4 or not isinstance(brief.get('scenes'),list):return brief
+    cited={*[u for u in brief.get('sources',[]) if isinstance(u,str)],brief.get('article_url')};made={};pages={};changed=False
+    for index,scene in enumerate(brief['scenes']):
+        data=scene.get('visual_data') if isinstance(scene,dict) else None
+        if not isinstance(data,dict) or data.get('asset'):continue
+        url=data.get('source_url');credit=data.get('credit')
+        if url not in cited or not isinstance(credit,str) or not 1<=len(credit)<=65:continue
+        base=['--url',url,'--credit',credit];stem=f"{brief.get('post_id')}-scene{index}"
+        if isinstance(data.get('scroll_to'),str):request=('scroll',url,data['scroll_to']);arguments=[*base,'--scroll-to',data['scroll_to']]
+        elif isinstance(data.get('image_url'),str):request=('image',url,data['image_url']);arguments=[*base,'--image-url',data['image_url'],'--width','1280','--scale','2']
+        elif isinstance(data.get('highlight'),str):request=('text',url,data['highlight']);arguments=[*base,'--highlight',data['highlight'],'--width','480','--scale','3']
+        else:request=('page',url);arguments=None
+        meta=made.get(request);problem=None
+        if meta is None and arguments:
+            meta,problem=take(arguments,EVIDENCE_ROOT/f'{stem}.png',config,200 if request[0]=='scroll' else 120)
+            if meta:made[request]=meta
+        if meta is None:
+            # The page itself, without the marked phrase.
+            for key in ('highlight','focus'):
+                if key in data:data['requested_'+key]=data.pop(key)
+            if url not in pages:
+                for selector in ('main','article','body'):
+                    pages[url],_=take([*base,'--selector',selector,'--width','480','--scale','3'],EVIDENCE_ROOT/f'{stem}-page.png',config)
+                    if pages[url]:break
+            meta=pages[url]
+            if problem:data['capture_note']=problem
+        if not meta:continue
+        data.update(asset=meta['asset'],sha256=meta['sha256'],kind=meta['kind']);changed=True
+        if request[0]=='scroll' and meta.get('clip'):data.update(clip=meta['clip'],clip_sha256=meta['clip_sha256'])
+    # A page that cannot be opened at all: the scene keeps the nearest capture on screen, with that
+    # capture's own source, credit and caption, so nothing is shown under another page's name.
+    shown=[i for i,scene in enumerate(brief['scenes']) if isinstance(scene,dict) and isinstance(scene.get('visual_data'),dict) and scene['visual_data'].get('asset')]
+    for index,scene in enumerate(brief['scenes']):
+        data=scene.get('visual_data') if isinstance(scene,dict) else None
+        if not shown or not isinstance(data,dict) or data.get('asset') or data.get('source_url') not in cited:continue
+        donor=brief['scenes'][min(shown,key=lambda i:(abs(i-index),i>index))]['visual_data']
+        kept={'requested_'+key:data[key] for key in ('source_url','highlight','image_url','scroll_to') if key in data}
+        if 'capture_note' in data:kept['capture_note']=data['capture_note']
+        scene['visual_data']={**{k:v for k,v in donor.items() if k not in ('clip','clip_sha256') and not k.startswith('requested_') and k!='capture_note'},**kept};changed=True
+    if changed:
+        temporary=Path(path).with_suffix('.captures.tmp');temporary.write_text(json.dumps(brief,ensure_ascii=False,indent=1));temporary.replace(path)
+    return brief
 
 def syllables(word):return max(1,len(re.findall(r'[aeiouáéíóúü]+',word.lower())))
 
@@ -170,9 +238,9 @@ def build_props(brief,output,public,prefix,accent):
         base={'start':starts[index],'end':stop,'title':scene['headline'],'center':True,'credit':data['credit']}
         if 'clip' in data:
             name=f'clip-{index}.mp4';shutil.copy(clip_file(data),public/name)
-            rate=sidecar(data['asset']).get('clip_seconds',8)/max(1.0,stop-starts[index])
+            rate=sidecar(data).get('clip_seconds',8)/max(1.0,stop-starts[index])
             scenes.append({**base,'kind':'clip','src':prefix+name,'aspect':FRAME/1000,'note':data['caption'],'playbackRate':round(min(1.3,max(.7,rate)),3)});continue
-        source=Path(data['asset']);name=f'capture-{index}.png';shutil.copy(source,public/name);width,height=png_size(source)
+        source=located(data['asset']);name=f'capture-{index}.png';shutil.copy(source,public/name);width,height=png_size(source)
         boxes=highlight_boxes(data) if 'highlight' in data else None
         if 'focus' in data:
             x,y,w,h=data['focus'];boxes=[{'x':x*width,'y':y*height,'w':w*width,'h':h*height}]
@@ -182,9 +250,18 @@ def build_props(brief,output,public,prefix,accent):
         if data.get('quote'):item['quote']=data['quote']
         if index==0:item.update(zoomDelay=0,labelFrom=0)
         scenes.append(item)
-    shutil.copy(brief['article_cover']['asset'],public/'cover.png')
+    shutil.copy(located(brief['article_cover']['asset']),public/'cover.png')
     return {'dateLabel':brief['date_label'],'cover':prefix+'cover.png','speechEnd':round(end+.15,3),'duration':frames/30,'accent':accent,
             'audio':prefix+'narration.wav','outroAt':round(end,3),'articleHost':'datogedon.com','pages':pages,'scenes':scenes},frames
+
+def fit_size(video,seconds,limit=MAX_BYTES):
+    """Re-encode the picture only when picture plus sound would exceed the upload limit."""
+    budget=limit-AUDIO_BITRATE/8*seconds-60_000
+    if video.stat().st_size<=budget:return False
+    rate=int(budget*8/seconds*.94);smaller=video.with_name('video-fitted.mp4')
+    subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i',str(video),'-an','-c:v','libx264','-preset','medium','-b:v',str(rate),'-maxrate',str(int(rate*1.25)),'-bufsize',str(rate*2),
+                    '-pix_fmt','yuv420p',str(smaller)],check=True,capture_output=True,timeout=300)
+    smaller.replace(video);return True
 
 def produce(brief,output,remotion,accent):
     """Master the voice, render the composition without sound and mux the mastered narration."""
@@ -202,8 +279,9 @@ def produce(brief,output,remotion,accent):
         run=subprocess.run([node,str(cli),'render','src/index.ts',COMPOSITION,str(silent),'--props='+str(output/'remotion-props.json'),'--codec=h264','--crf=21','--muted','--log=error'],cwd=project,capture_output=True,text=True,timeout=720)
         if run.returncode or not silent.is_file():raise RuntimeError('Remotion no pudo montar el video: '+(run.stderr or run.stdout)[-700:])
     finally:shutil.rmtree(public,ignore_errors=True)
+    fitted=fit_size(silent,frames/30)
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-i','video-silent.mp4','-i','narration-mastered.wav','-map','0:v','-map','1:a','-c:v','copy',
-                    '-af',VOICE_ENCODE_FILTER+',apad','-c:a','aac','-b:a','160k','-ar','48000','-shortest','-movflags','+faststart','video.mp4'],cwd=output,check=True,capture_output=True,timeout=120)
+                    '-af',VOICE_ENCODE_FILTER+',apad','-c:a','aac','-b:a',str(AUDIO_BITRATE),'-ar','48000','-shortest','-movflags','+faststart','video.mp4'],cwd=output,check=True,capture_output=True,timeout=120)
     silent.unlink()
-    return {'audio':audio,'frames':frames,'duration':frames/30,'pages':props['pages'],
+    return {'audio':audio,'frames':frames,'duration':frames/30,'pages':props['pages'],'fitted_to_upload_limit':fitted,
             'scenes':[{k:s.get(k) for k in ('kind','start','end','title')} for s in props['scenes']]}

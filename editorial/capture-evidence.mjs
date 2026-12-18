@@ -50,15 +50,27 @@ const hideOverlays=()=>{
 /* Finds the block that holds the phrases and the line boxes of each one, relative to the capture box.
    A short paragraph grows with whole neighbouring blocks so the excerpt keeps readable context. */
 const locate=([needles,selector])=>{
- const norm=v=>v.replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/ /g,' ');
+ // Compare as a reader would: spacing, curly quotes, dash style and case do not matter.
+ const squash=v=>{
+  let out='';const map=[];let gap=true;
+  for(let i=0;i<v.length;i++){
+   let c=v[i];
+   if(/[\s ​]/.test(c)){if(!gap){out+=' ';map.push(i);gap=true;}continue;}
+   if('‘’'.includes(c))c="'";else if('“”'.includes(c))c='"';else if('–—'.includes(c))c='-';
+   const lower=c.toLowerCase();out+=lower.length===1?lower:c;map.push(i);gap=false;
+  }
+  return {out,map};
+ };
  const find=(root,needle)=>{
   // Only rendered text: metadata, scripts and hidden copies of the article are not what the reader sees.
   const shown=n=>{const e=n.parentElement;return e&&!['SCRIPT','STYLE','NOSCRIPT','TEMPLATE'].includes(e.tagName)&&e.checkVisibility()?NodeFilter.FILTER_ACCEPT:NodeFilter.FILTER_REJECT;};
   const walker=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,shown);let full='';const nodes=[];
   while(walker.nextNode()){nodes.push([walker.currentNode,full.length]);full+=walker.currentNode.textContent;}
-  const at=norm(full).toLowerCase().indexOf(norm(needle).toLowerCase());if(at<0)return null;
+  const text=squash(full),wanted=squash(needle).out.trim(),at=text.out.indexOf(wanted);if(at<0||!wanted)return null;
   const point=o=>{for(let k=nodes.length-1;k>=0;k--)if(nodes[k][1]<=o)return [nodes[k][0],o-nodes[k][1]];};
-  const range=document.createRange();range.setStart(...point(at));range.setEnd(...point(at+needle.length));return range;
+  // The end stays in the node of the last matched character, so the range never leaks into the next paragraph.
+  const first=point(text.map[at]),last=point(text.map[at+wanted.length-1]);
+  const range=document.createRange();range.setStart(first[0],first[1]);range.setEnd(last[0],last[1]+1);return range;
  };
  let block=selector?document.querySelector(selector):null;
  if(selector&&!block)return {missing:selector};
@@ -161,6 +173,13 @@ try{
   }else{
    const element=page.locator(selector).first();
    await element.waitFor({state:'visible',timeout:10000});const box=await element.boundingBox();
+   // A loader or an empty shell is not evidence: wait for real content, then give up.
+   let filled=false;
+   for(let i=0;i<16&&!filled;i++){
+    filled=await element.evaluate(e=>e.tagName==='IMG'||(e.innerText||'').trim().length>=80||[...e.querySelectorAll('img')].some(i=>i.naturalWidth>200));
+    if(!filled)await page.waitForTimeout(500);
+   }
+   if(!filled)throw Error('Source shows no content to an automated browser; choose another source');
    if(!box)throw Error('Choose a readable source excerpt, not a tiny label or an entire long page');
    limits(box.width,box.height,80);
    if(args['image-url'])await element.screenshot({path:output,timeout:15000});

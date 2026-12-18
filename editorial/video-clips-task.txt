@@ -5,8 +5,13 @@ cada escena muestra una captura real de una página citada, con la frase que res
 lo que dice la voz resaltada, y un título de una línea. Experiencias y guías siguen
 con script_version=3. Todo lo anterior sobre guion, gancho, editorial, caption,
 audiencia y distribución sigue igual; aquí solo cambia lo que se ve.
-Usa script_version=4 cuando las fuentes del artículo permitan al menos dos capturas
-distintas. Si la noticia no tiene nada que mostrar, usa script_version=3 como antes.
+Usa script_version=4 siempre que el artículo cite al menos una página pública con
+texto propio (anuncio, documentación, nota de prensa, reportaje). Si no hay ninguna
+página que mostrar, usa script_version=3 como antes.
+
+TÚ NO CAPTURAS. En este entorno el navegador no arranca, así que no ejecutes el
+capturador ni dibujes ejemplos para v4. Describe en cada escena qué hay que mostrar
+y el padre hace las capturas después, en un navegador aislado y sin sesión.
 
 Brief v4:
 - 4–7 escenas y TODAS con visual="evidence". Sin metric, comparison, flow, context,
@@ -14,36 +19,45 @@ Brief v4:
 - headline: título de la escena en UNA línea, 30 caracteres como máximo, que nombra
   lo que se ve o lo que toca en el relato («Una casilla apaga la IA», «Por qué
   importa», «Es todo o nada»). No repite la frase de la voz.
-- visual_data={asset,sha256,source_url,credit,kind,caption} como en evidence, y además:
+- visual_data lleva siempre:
+  · source_url: la página que se muestra. Debe estar en sources o ser article_url.
+  · credit (<=65): medio y fecha, «Blog de Adobe · 16 dic 2026».
   · caption (<=60): lo que dice la captura, en español. Se pinta grande bajo ella;
     si la fuente está en otro idioma es la traducción fiel de la frase resaltada.
   · quote (opcional, <=60): las palabras originales entre «», tal como aparecen.
-  · highlight (opcional): la frase EXACTA que se resalta. Tiene que ser una de las
-    que pasaste a --highlight al hacer esa captura.
-  · focus (opcional, solo imágenes sin highlight): [x,y,ancho,alto] en fracciones
-    de 0 a 1, la zona de la imagen a la que se acerca la cámara (un botón, una cifra).
-  · clip y clip_sha256 (opcional): la grabación de desplazamiento de esa captura.
-- Cada escena enseña lo que la voz dice en ese momento. Una misma captura sirve en
-  hasta tres escenas con frases distintas; el brief usa al menos dos capturas.
+  y UNA de estas formas de mostrarla:
+  · highlight: frase EXACTA de esa página (8–300 caracteres, dentro de un mismo
+    párrafo o elemento de lista, sin cruzar títulos). El padre recorta ese párrafo y
+    resalta la frase. Es la forma normal: úsala en casi todas las escenas.
+  · image_url: URL de una imagen oficial que aparece en esa página (pantalla del
+    producto, gráfico del anuncio). Opcional focus=[x,y,ancho,alto] en fracciones de
+    0 a 1 para acercarse a una zona, solo si conoces la imagen.
+  · scroll_to: frase EXACTA hasta la que baja un recorrido grabado de 8 s por la
+    página. Como máximo en una o dos escenas; va bien al presentar la fuente.
+  No escribas asset, sha256, kind ni clip: los rellena el padre.
+- Copia cada frase literal del HTML público de la página (compruébalo con una
+  descarga o búsqueda; no la traduzcas, resumas ni reconstruyas de memoria). Da igual
+  el espaciado, las comillas tipográficas o las mayúsculas. Si la frase no está, el
+  padre muestra el encabezado de esa página sin resaltar: la escena pierde su prueba.
+- Reparte las escenas entre al menos dos fragmentos distintos; lo ideal es que cada
+  escena enseñe la frase que respalda justo lo que la voz dice en ese momento.
 - La primera escena enseña la prueba más llamativa: la pantalla del producto, la
   cifra en el anuncio, la línea que lo cambia todo.
-
-Cómo capturar (navegador aislado, sin sesión; solo páginas citadas en el artículo):
-- Texto con la frase resaltada, en formato móvil y nítido:
-  {{CAPTURE_EVIDENCE}} --url URL_CITADA --highlight "frase exacta de la fuente" --width 480 --scale 3 --credit "Medio · fecha" --output {{EVIDENCE_DIR}}/ID-nombre.png
-  Copia la frase literal de la página (8–300 caracteres, dentro de un mismo párrafo):
-  si no aparece tal cual, la captura falla. La herramienta recorta ese párrafo y sus
-  vecinos, y guarda las cajas de la frase en el .png.json. Para resaltar frases
-  distintas del MISMO párrafo en escenas distintas: --highlight "frase uno || frase dos".
-- Imagen oficial de la fuente (pantalla del producto, gráfico del anuncio): --image-url
-  URL_IMAGEN --width 1280 --scale 2, y en el brief indica focus si conviene acercarse.
-- Recorrido por la página, grabación propia de 8 s sin sonido:
-  {{CAPTURE_EVIDENCE}} --url URL_CITADA --scroll-to "frase exacta hasta la que baja" --credit "Medio · fecha" --output {{EVIDENCE_DIR}}/ID-recorrido.png
-  Escribe también ID-recorrido.mp4: copia clip y clip_sha256 de la salida. Va bien en
-  la escena que presenta la fuente. Una o dos escenas con clip como máximo.
-Material permitido: capturas y grabaciones propias de páginas citadas, e imágenes
-oficiales de la fuente. No descargues ni uses video de terceros (X, YouTube, TV,
-agencias, tráilers) ni música. Si la única prueba es un clip ajeno, descríbelo y
-captura la página que lo recoge.
+- Prefiere la fuente primaria (el anuncio o la documentación) y páginas que se abren
+  sin iniciar sesión ni muro de pago. Un medio que bloquea navegadores automáticos
+  no se puede capturar: apóyate en él para una escena como mucho.
+- No uses el artículo de Datogedon como captura: lo que prueba el dato es la fuente,
+  no nuestra nota. Si una fuente no se deja copiar, cuenta ese dato con la voz sobre
+  la captura de otra fuente que trate lo mismo.
+Material permitido: capturas y recorridos de páginas citadas, e imágenes oficiales de
+la fuente. No descargues ni uses video de terceros (X, YouTube, TV, agencias,
+tráilers) ni música. Si la única prueba es un clip ajeno, descríbelo en la voz y
+muestra la página que lo recoge.
 El padre monta el video con esas capturas, subtítulos por frases y cierre con el
-enlace a la nota. Si ese montaje falla, las mismas escenas salen en tarjetas.
+enlace a la nota. Si el montaje falla, las mismas escenas salen en tarjetas.
+
+Ejemplo de escena:
+{"headline":"Por qué importa","visual":"evidence","chunks":["Y un fotoperiodista puede tener prohibido usarlas por las normas de su medio."],
+ "visual_data":{"source_url":"https://blog.adobe.com/…","credit":"Blog de Adobe · 16 dic 2026",
+  "caption":"«Un fotoperiodista puede necesitar trabajar sin ella»",
+  "highlight":"A photojournalist may need to work without it altogether to meet editorial requirements"}}

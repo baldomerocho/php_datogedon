@@ -8,7 +8,7 @@ def validate_duration(seconds):
     return seconds
 
 def validate_caption(brief):
-    prose=re.split(r'https?://|(?<!\w)#\w|\bFuentes?\s*:',brief.get('caption',''),maxsplit=1,flags=re.I)[0].strip()
+    prose=re.split(r'https?://|(?<!\w)#\w|\b(?:Fuentes?|Art[ií]culo|Nota completa)\s*:',brief.get('caption',''),maxsplit=1,flags=re.I)[0].strip()
     question=re.search(r'¿([^¿?]+)\?$',prose)
     if not question or len(question[1].split())<3 or re.fullmatch(r'(?:y tú[, ]*)?(?:qué (?:opinas|piensas|te parece)(?: de (?:esto|eso|la noticia|este tema))?|(?:tú )?lo usarías)',question[1].strip(),re.I):
         raise ValueError('El caption debe terminar con una pregunta específica antes de fuentes, URL y hashtags')
@@ -199,7 +199,7 @@ def render(brief,output,tts_config,branding=None,remotion=None):
         (output/'captions-display.json').write_text(json.dumps({'source':CAPTION_STYLE['source'],'style':CAPTION_STYLE,'captions':display_captions},ensure_ascii=False,indent=2))
         (output/'subtitles.srt').write_text('\n\n'.join(f"{i+1}\n{timestamp(c['start'])} --> {timestamp(c['end'])}\n{c['text']}" for i,c in enumerate(display_captions))+'\n')
         scenes=clips['scenes'];expected_frames=clips['frames'];duration=clips['duration']
-        motion={'name':'remotion-clips-v1','composition':'DatogedonNewsShortClips','fps':30,'music':False,'list_placements':placements}
+        motion={'name':'remotion-clips-v1','composition':'DatogedonNewsShortClips','fps':30,'music':False,'list_placements':placements,'fitted_to_upload_limit':clips['fitted_to_upload_limit']}
         from extended_catalog import outro_target
         target=outro_target(brief);branding={**branding,'outro':'article_card'}
     else:

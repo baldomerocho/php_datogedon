@@ -297,7 +297,7 @@ def _locked(root,args,current,day,config,private):
             prompt+='\n'+video_prompt
             remotion=video_config.get('remotion_dir')
             if cycle.get('mode')=='news' and remotion and (Path(remotion).expanduser()/'src/shorts/NewsShortClips.tsx').is_file():
-                prompt+='\n'+Path(__file__).with_name('video-clips-task.txt').read_text().replace('{{CAPTURE_EVIDENCE}}',shlex.join(capture)).replace('{{EVIDENCE_DIR}}',str(video_state/'evidence'))
+                prompt+='\n'+Path(__file__).with_name('video-clips-task.txt').read_text()
         from internal_links import catalog
         if cycle:write(private/'internal-link-catalog.json',catalog(wp))
         with (private/'worker.log').open('a') as log:
