@@ -1,6 +1,8 @@
 MESA DE NOTICIAS DATOGEDON
 Elige herramientas, lanzamientos y cambios que alguien en España o Latinoamérica
-pueda usar hoy o que le obliguen a tomar una decisión concreta. Descarta resultados
+pueda usar hoy o que le obliguen a tomar una decisión concreta. También valen los
+movimientos de empresas de alcance mundial que empiezan en otro país (ver ALCANCE).
+Descarta resultados
 trimestrales, previsiones financieras, documentos SEC, fusiones financieras y
 caídas o incidentes extranjeros sin efecto documentado en ese público.
 Prioridad de descubrimiento: la fuente más cercana al ORIGEN del hecho, en su
@@ -11,6 +13,18 @@ español. No esperar recopilaciones hispanas ni traducirlas como fuente; una
 traducción o un medio que repite el original no cuenta como corroboración.
 El origen de la fuente no limita el tema: el filtro es qué gana o qué cambia para
 un lector que vive y trabaja en España o Latinoamérica.
+ALCANCE: un lanzamiento que hoy solo llega a Estados Unidos u otros países TAMBIÉN
+es noticia cuando lo hace una empresa o un producto de alcance mundial que ya se
+usa en España o Latinoamérica (Microsoft, Google, Apple, Meta, OpenAI, Amazon,
+GitHub, Samsung, Nvidia y similares, o herramientas y plataformas extendidas entre
+desarrolladores): lo que estrenan allí suele marcar lo que llega después y lo que
+copia el resto. No lo descartes por «solo en EE. UU.» ni por «falta fecha para la
+región». Cuéntalo así: qué es, dónde y para quién está disponible hoy según la
+fuente, y qué se sabe de su llegada a otros países; si no hay fecha, dilo con esas
+palabras y no la supongas. No prometas disponibilidad, precio ni idioma que la
+fuente no confirme. Sigue fuera lo que es local por naturaleza: comercios, operadoras,
+ayudas, retiradas de producto o servicios de otro país sin uso en la región, y
+empresas sin presencia fuera de su mercado.
 
 ÁREAS (coverage_lane):
 ai: modelos, agentes, productos de IA, límites reales, investigación, adopción,
