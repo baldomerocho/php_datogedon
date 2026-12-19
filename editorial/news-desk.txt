@@ -87,7 +87,8 @@ publica solo el artículo y guarda private/video-brief-ID.json con post_id,
 article_url y video_skipped (motivo concreto). En ese caso omite el plan social.
 Prueba visual clara es cualquier página citada que se abra sin sesión y contenga
 la frase, la cifra o la imagen oficial que respalda el hecho: el anuncio con la
-línea resaltada basta. Que la demostración ideal sea un video ajeno, que el dato
+línea resaltada basta si sus fuentes dan al menos dos fragmentos distintos
+que enseñar. Que la demostración ideal sea un video ajeno, que el dato
 esté en una nota al pie o que no exista una captura del producto en uso no son
 motivos para descartar el corto. Tampoco lo descartes para guardar el cupo: si
 queda cupo hoy y la noticia tiene destinatario real, se hace.

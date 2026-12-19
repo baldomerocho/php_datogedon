@@ -9,8 +9,10 @@ Usa script_version=4 siempre que el artículo cite al menos una página pública
 texto propio (anuncio, documentación, nota de prensa, reportaje). Si no hay ninguna
 página que mostrar, usa script_version=3 como antes.
 Con este formato casi toda noticia publicada tiene corto: sus fuentes ya son la
-prueba visual. Guarda video_skipped solo si ninguna página citada tiene una frase
-o imagen que mostrar, si falta un destinatario real o si el cupo de hoy está cubierto.
+prueba visual. Sin página que mostrar, el corto sale en script_version=3 si tiene
+evidencia válida para ese formato. Guarda video_skipped solo si no hay prueba en
+ninguno de los dos formatos, si falta un destinatario real o si el cupo de hoy
+está cubierto.
 
 TÚ NO CAPTURAS. En este entorno el navegador no arranca, así que no ejecutes el
 capturador ni dibujes ejemplos para v4. Describe en cada escena qué hay que mostrar
