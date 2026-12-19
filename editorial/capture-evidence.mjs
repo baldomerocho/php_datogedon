@@ -90,14 +90,17 @@ const locate=([needles,selector])=>{
    if(e===after)after=skip(after.nextElementSibling,'nextElementSibling');else before=skip(before.previousElementSibling,'previousElementSibling');
   }
  }
- const found={};
+ const found={};let opacity=1;
  for(const needle of needles){
   const range=find(block,needle);if(!range)return {missing:needle,sameBlock:needle!==needles[0]};
+  let own=1;for(let e=range.startContainer.parentElement;e&&e!==document.documentElement;e=e.parentElement){own*=Number(getComputedStyle(e).opacity);if(getComputedStyle(e).visibility!=='visible')own=0;}
+  opacity=Math.min(opacity,own);
   found[needle]=[...range.getClientRects()].filter(q=>q.width>2&&q.height>2).map(q=>({x:(q.x-base.x)/base.width,y:(q.y-top)/base.width,w:q.width/base.width,h:q.height/base.width}));
  }
  // Laid out is not painted: pages fade paragraphs in on scroll and keep footnotes folded.
- let opacity=1;for(let e=block;e&&e!==document.documentElement;e=e.parentElement)opacity*=Number(getComputedStyle(e).opacity);
- const shown=opacity>.97&&block.checkVisibility({visibilityProperty:true,contentVisibilityAuto:true});
+ const shown=opacity>=.85&&block.checkVisibility({contentVisibilityAuto:true});
+ for(const e of document.querySelectorAll('[data-evidence-block]'))e.removeAttribute('data-evidence-block');
+ block.setAttribute('data-evidence-block','');
  return {found,shown,box:{x:base.x+scrollX,top:top+scrollY,width:base.width,height:bottom-top}};
 };
 const browser=await chromium.launch(options);
@@ -152,44 +155,37 @@ try{
   if(phrases.length&&!args['image-url']){
    let located=await painted([phrases,args.selector||null]);
    if(located.missing)throw Error((located.sameBlock?'Every phrase must be in the same paragraph as the first one; capture this one separately: ':'Not found in the source as written: ')+located.missing.slice(0,60));
-   const box=located.box,height=Math.min(box.height,wanted);limits(box.width,height,40);
-   // Leave room above the excerpt so a sticky header does not cover it.
-   await page.evaluate(y=>scrollTo(0,y),Math.max(0,box.top-120));
+   const lost=()=>Error('Not found in the source as written: the text is gone or stays hidden once the page settles: '+phrases[0].slice(0,60));
    // Scrolling reveals lazy content and moves the excerpt: follow it until it is painted and still.
-   for(let turn=0;turn<10;turn++){
-    await page.waitForTimeout(400);
-    const again=await page.evaluate(locate,[phrases,args.selector||null]);
-    if(again.missing)break;
-    const still=Math.abs(again.box.top-located.box.top)<1&&Math.abs(again.box.height-located.box.height)<1;
-    located=again;
-    if(still&&again.shown)break;
-    await page.evaluate(y=>scrollTo(0,y),Math.max(0,again.box.top-120));
-   }
+   const settle=async()=>{
+    for(let turn=0;turn<10;turn++){
+     // Leave room above the excerpt so a sticky header does not cover it.
+     await page.evaluate(y=>scrollTo(0,y),Math.max(0,located.box.top-120));
+     await page.waitForTimeout(400);
+     const again=await page.evaluate(locate,[phrases,args.selector||null]);
+     if(again.missing)throw lost();
+     const still=Math.abs(again.box.top-located.box.top)<1&&Math.abs(again.box.height-located.box.height)<1&&Math.abs(again.box.width-located.box.width)<1;
+     located=again;
+     if(still&&again.shown)return;
+    }
+   };
+   await settle();
    if(!located.shown){
     // A folded footnote or accordion: open it the way a reader would, through its own toggle.
-    const opened=await page.evaluate(needle=>{
-     const walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);let node,hit=null;const key=needle.slice(0,24).toLowerCase();
-     while((node=walker.nextNode()))if(node.textContent.toLowerCase().includes(key)){hit=node.parentElement;break;}
+    const opened=await page.evaluate(()=>{
      let done=false;
-     for(let e=hit;e&&e!==document.body;e=e.parentElement){
+     for(let e=document.querySelector('[data-evidence-block]');e&&e!==document.body;e=e.parentElement){
       if(e.tagName==='DETAILS'&&!e.open){e.open=true;done=true;}
       const toggle=e.id&&document.querySelector(`[aria-controls="${CSS.escape(e.id)}"][aria-expanded="false"]`);
       if(toggle){toggle.click();done=true;}
      }
      return done;
-    },phrases[0]);
-    for(let turn=0;opened&&turn<10;turn++){
-     await page.waitForTimeout(400);
-     const again=await page.evaluate(locate,[phrases,args.selector||null]);
-     if(again.missing)break;
-     const still=Math.abs(again.box.top-located.box.top)<1&&Math.abs(again.box.height-located.box.height)<1;
-     located=again;
-     if(still&&again.shown)break;
-     await page.evaluate(y=>scrollTo(0,y),Math.max(0,again.box.top-120));
-    }
+    });
+    if(opened)await settle();
    }
-   if(!located.shown)throw Error('Not found in the source as written: the page keeps this text hidden until a reader opens it: '+phrases[0].slice(0,60));
-   box.top=located.box.top;box.x=located.box.x;
+   if(!located.shown)throw lost();
+   // Crop and highlights come from the same, final measurement.
+   const box=located.box,height=Math.min(box.height,wanted);limits(box.width,height,40);
    const offset=await page.evaluate(()=>({x:scrollX,y:scrollY}));
    crop={x:Math.max(0,box.x-offset.x),y:box.top-offset.y,width:box.width,height};
    await page.screenshot({path:output,clip:crop,timeout:15000});
