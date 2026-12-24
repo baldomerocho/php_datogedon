@@ -82,13 +82,10 @@ verificable y evidencia que se entienda en un teléfono. El cupo se usa por
 orden de llegada; no lo guardes para ventanas posteriores. Consulta private/news-short-decisions.json
 y video.daily_news_limit (3 por defecto). En el brief escribe audience_hook:
 «Esto le interesa a ___ porque ahora ___». Precisa el público hispanohablante
-cuando aplique. Si falta un destinatario real, una prueba visual clara o un cupo,
+cuando aplique. Si falta un destinatario real o un cupo,
 publica solo el artículo y guarda private/video-brief-ID.json con post_id,
 article_url y video_skipped (motivo concreto). En ese caso omite el plan social.
-Prueba visual clara es cualquier página citada que se abra sin sesión y contenga
-la frase, la cifra o la imagen oficial que respalda el hecho: el anuncio con la
-línea resaltada basta si sus fuentes dan al menos dos fragmentos distintos
-que enseñar. Que la demostración ideal sea un video ajeno, que el dato
-esté en una nota al pie o que no exista una captura del producto en uso no son
-motivos para descartar el corto. Tampoco lo descartes para guardar el cupo: si
-queda cupo hoy y la noticia tiene destinatario real, se hace.
+Con el corto mixto (script_version=5) toda noticia tiene algo que mostrar: si la
+fuente no se deja capturar, el dato se dibuja o se simula con un ejemplo rotulado.
+La falta de capturas no es motivo para descartar el corto, y tampoco guardar el
+cupo: si queda cupo hoy y la noticia tiene destinatario real, se hace.

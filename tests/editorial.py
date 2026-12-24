@@ -540,6 +540,86 @@ class VideoDrafts(unittest.TestCase):
             # Metadata left by an earlier capture of the same name must not describe this image.
             write(root/'a.png.json',{'sha256':'older file','highlights':{'exact phrase':[{'x':10,'y':20,'w':200,'h':30}]}})
             with self.assertRaisesRegex(ValueError,'highlight'):validate(b)
+    def mixed_brief(self):
+        b=self.brief();b.update(script_version=5,series_title='Noticias de tecnología',audience_hook='Esto le interesa a montadores porque ahora pueden detectar saltos de tiempo.')
+        b['editorial']={'angle':'surprise','promise':'Verified change','payoff':'Explain the change','source_url':b['sources'][0]}
+        designs=[{'kind':'stat','value':'50 %','label':'menos consumo por mensaje','source':'Synthetic source'},
+                 {'kind':'chat','app':'Kimi','user':'¿Qué pasa en el segundo 40?','reply':'Una persona entra por la izquierda.'},
+                 {'kind':'list','rows':[{'label':'Plan gratuito','state':'yes'},{'label':'Plan de pago','state':'no','note':'sin fecha'}],'source':'Synthetic source'}]
+        for scene,design in zip(b['scenes'],designs):
+            scene.pop('visual');scene.pop('visual_data');scene.update(headline='Título corto',design=design)
+        return b
+    def test_mixed_brief_draws_what_it_cannot_capture(self):
+        import hashlib,struct,zlib
+        from video import validate
+        from video_clips import materialize
+        from video_mix import scene_props,CHECKS
+        import video_evidence
+        def chunk(kind,data):return struct.pack('>I',len(data))+kind+data+struct.pack('>I',zlib.crc32(kind+data)&0xffffffff)
+        raw=b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',320,180,8,2,0,0,0))+chunk(b'IDAT',zlib.compress((b'\0'+bytes([90])*960)*180))+chunk(b'IEND',b'')
+        with tempfile.TemporaryDirectory() as directory,patch.object(video_evidence,'EVIDENCE_ROOT',Path(directory)):
+            root=Path(directory);b=self.mixed_brief();source=b['sources'][0]
+            # No capture at all is a complete video: every scene has something of its own to show.
+            self.assertIs(validate(b,news=True),b)
+            self.assertEqual(scene_props(b['scenes'][1]),{'kind':'design','design':b['scenes'][1]['design'],'example':True})
+            self.assertEqual(scene_props(b['scenes'][0])['source'],'Fuente: Synthetic source');self.assertNotIn('source',scene_props(b['scenes'][0])['design'])
+            def broken(change,message=None):
+                copy=json.loads(json.dumps(b));change(copy)
+                with self.assertRaisesRegex(ValueError,message or ''):validate(copy,news=True)
+            broken(lambda c:c['scenes'][0].pop('design'),'design')
+            broken(lambda c:c['scenes'][0]['design'].pop('source'),'source')
+            broken(lambda c:c['scenes'][0]['design'].update(value='la mitad'),'stat')
+            broken(lambda c:c['scenes'][1]['design'].update(reply='x'*171),'chat')
+            broken(lambda c:c['scenes'][2]['design']['rows'][0].update(state='maybe'),'list')
+            broken(lambda c:[s.update(design=dict(c['scenes'][0]['design'])) for s in c['scenes']],'dos')
+            broken(lambda c:c['scenes'][0].update(headline='Un título que no cabe en una sola línea del video'))
+            broken(lambda c:c['scenes'][0].update(visual_data={'source_url':source,'credit':'Fuente','caption':'Pendiente','highlight':'not captured yet'}),'captura')
+            for kind,sample in {'compare':{'left':{'title':'Antes','items':['Solo de pago']},'right':{'title':'Ahora','items':['Gratis']}},'steps':{'items':['Uno','Dos']},
+                                'bars':{'rows':[{'label':'A','value':1,'display':'1 $'},{'label':'B','value':3.5,'display':'3,5 $'}]},'quote':{'text':'Una cita fiel de la fuente citada.','author':'Fuente'},
+                                'timeline':{'items':[{'when':'4 dic','what':'Sale'},{'when':'15 ene','what':'Termina'}]},'terminal':{'lines':[{'cmd':'tool export'},{'out':'✓ listo'}]},
+                                'notify':{'app':'GitHub','items':[{'title':'Alerta nueva'}]},'toggle':{'title':'Funciones de IA','rows':[{'label':'Relleno generativo','on':False}]}}.items():
+                self.assertTrue(CHECKS[kind]({'kind':kind,**sample}),kind)
+            self.assertFalse(CHECKS['terminal']({'kind':'terminal','lines':[{'out':'solo salida'},{'out':'sin comando'}]}))
+            # The parent keeps a capture only when the page gave exactly what was asked for.
+            def take(arguments,target,config,seconds=120):
+                if 'missing phrase' in arguments:return None,'Not found in the source as written: missing phrase'
+                target.write_bytes(raw);digest=hashlib.sha256(raw).hexdigest()
+                write(Path(str(target)+'.json'),{'sha256':digest,'highlights':{'an exact phrase':[{'x':10,'y':20,'w':200,'h':30}]}})
+                return {'asset':str(target),'sha256':digest,'kind':'screenshot'},None
+            def ask(phrase,url=source):return {'source_url':url,'credit':'Synthetic source','caption':'Lo que dice','highlight':phrase}
+            b['scenes'][0]['visual_data']=ask('an exact phrase');b['scenes'][1]['visual_data']=ask('missing phrase');b['scenes'][2]['visual_data']=ask('an exact phrase')
+            path=root/'brief.json';write(path,b);made=materialize(path,{},take)
+            self.assertEqual(made['scenes'][0]['visual_data']['kind'],'screenshot')
+            self.assertNotIn('visual_data',made['scenes'][1]);self.assertIn('Not found',made['scenes'][1]['capture_dropped']['reason'])
+            # The same capture is not shown twice, and our own note is never the picture.
+            self.assertNotIn('visual_data',made['scenes'][2]);self.assertIn('otra escena',made['scenes'][2]['capture_dropped']['reason'])
+            self.assertIs(validate(made,news=True),made);self.assertEqual(read(path),made)
+            own=self.mixed_brief();own['scenes'][0]['visual_data']=ask('an exact phrase',own['article_url']);write(path,own)
+            self.assertNotIn('visual_data',materialize(path,{},take)['scenes'][0])
+    def test_caption_question_may_be_followed_by_credits(self):
+        from video import validate_caption
+        b=self.brief()
+        for caption in ['Claude descuenta la mitad. Voz sintética. ¿Qué ocurre con la cuota que ya habías gastado?\nAnthropic y Centro de ayuda de Claude · https://datogedon.com/x/\n#Claude',
+                        'GLM-5.4 abre sus pesos. ¿Qué ingresos cuentan para la revisión del proveedor?\nVoz sintética. Fuente: Z.ai. https://datogedon.com/x/',
+                        '¿Qué dato del contador revisarías primero? Voz sintética.\nhttps://datogedon.com/x/']:
+            b['caption']=caption;validate_caption(b)
+        for caption in ['Sin pregunta. https://datogedon.com/x/','¿Qué contador cambió hoy?\nSíguenos para más noticias.','¿Qué opinas?\nhttps://datogedon.com/x/','¿Qué dato revisarías primero? Después sigue contando otra cosa larga que ya no es una pregunta y ocupa bastante más de una línea de créditos.']:
+            b['caption']=caption
+            with self.assertRaises(ValueError):validate_caption(b)
+    def test_failed_video_does_not_use_the_daily_slot(self):
+        from media_pipeline import news_decision
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory);(root/'private').mkdir();state=root/'videos';state.mkdir();b=self.mixed_brief()
+            self.assertEqual(news_decision(root,1,b,1,str(state))['status'],'selected')
+            self.assertEqual(news_decision(root,2,b,1,str(state))['status'],'video_skipped')
+            write(state/'queue.json',{'jobs':{'1':{'status':'failed'}}})
+            self.assertEqual(news_decision(root,3,b,1,str(state))['status'],'selected')
+            # The failed video is retried only while the day still has room for it.
+            self.assertEqual(news_decision(root,1,b,1,str(state))['status'],'video_skipped')
+            self.assertEqual(news_decision(root,1,b,1,str(state))['status'],'video_skipped')
+            # A record written in an unknown shape is decided again instead of blocking the article's video.
+            decisions=read(root/'private/news-short-decisions.json');decisions['4']={'post_id':4,'day':decisions['3']['day'],'status':'skipped'};write(root/'private/news-short-decisions.json',decisions)
+            self.assertEqual(news_decision(root,4,{'video_skipped':'Cupo cubierto'},1,str(state))['status'],'video_skipped')
     def test_parent_takes_the_captures_a_news_brief_asks_for(self):
         import hashlib
         from video_clips import materialize
@@ -717,9 +797,17 @@ class GeminiAudio(unittest.TestCase):
         for status in [400,401,403,404,500,503,0]:
             with tempfile.TemporaryDirectory() as directory:
                 client,root=self.setup_client(directory)
-                with patch('gemini_tts.request',side_effect=SpeechError(status)) as api:
+                with patch('gemini_tts.time.sleep'),patch('gemini_tts.request',side_effect=SpeechError(status)) as api:
                     with self.assertRaises(SpeechError):client.synthesize('Synthetic speech.',root/'one.wav')
-                    api.assert_called_once();self.assertEqual(api.call_args.args[1],'primary-example')
+                    # A server error means nothing was generated: the free key asks again, the paid key never does.
+                    self.assertEqual([c.args[1] for c in api.call_args_list],['primary-example']*(3 if status>=500 else 1))
+    def test_server_error_is_retried_on_the_free_key(self):
+        from gemini_tts import SpeechError
+        with tempfile.TemporaryDirectory() as directory:
+            client,root=self.setup_client(directory)
+            with patch('gemini_tts.time.sleep') as sleep,patch('gemini_tts.request',side_effect=[SpeechError(503),self.response()]) as api:
+                client.synthesize('Synthetic speech.',root/'one.wav');sleep.assert_called_once_with(4)
+                self.assertEqual(api.call_count,2);self.assertFalse(client.report()['paid_fallback_used'])
     def test_paid_failure_does_not_retry_billable_generation(self):
         from gemini_tts import SpeechError
         with tempfile.TemporaryDirectory() as directory:

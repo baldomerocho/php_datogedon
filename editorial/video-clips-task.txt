@@ -1,68 +1,78 @@
 
-NOTICIAS: CORTO CON MATERIAL REAL (script_version=4) — 18dic2026
-En los cortos de NOTICIAS las tarjetas dibujadas dejan paso al material de la fuente:
-cada escena muestra una captura real de una página citada, con la frase que respalda
-lo que dice la voz resaltada, y un título de una línea. Experiencias y guías siguen
-con script_version=3. Todo lo anterior sobre guion, gancho, editorial, caption,
-audiencia y distribución sigue igual; aquí solo cambia lo que se ve.
-Usa script_version=4 siempre que el artículo cite al menos una página pública con
-texto propio (anuncio, documentación, nota de prensa, reportaje). Si no hay ninguna
-página que mostrar, usa script_version=3 como antes.
-Con este formato casi toda noticia publicada tiene corto: sus fuentes ya son la
-prueba visual. Sin página que mostrar, el corto sale en script_version=3 si tiene
-evidencia válida para ese formato. Guarda video_skipped solo si no hay prueba en
-ninguno de los dos formatos, si falta un destinatario real o si el cupo de hoy
-está cubierto.
+NOTICIAS: CORTO MIXTO (script_version=5) — 24dic2026
+Los cortos de NOTICIAS se montan con escenas generadas y, cuando la fuente lo
+permite, con capturas reales. El corto tiene que informar y entretener: cada escena
+enseña algo distinto que ayuda a entender lo que dice la voz. Experiencias y guías
+siguen con script_version=3. Todo lo anterior sobre guion, gancho, editorial,
+caption, audiencia y distribución sigue igual; aquí solo cambia lo que se ve.
+Con este formato TODA noticia publicada tiene corto: si no hay nada que capturar,
+el dato se dibuja o se simula con un ejemplo. Guarda video_skipped solo si falta un
+destinatario real o si el cupo de hoy está cubierto.
 
-TÚ NO CAPTURAS. En este entorno el navegador no arranca, así que no ejecutes el
-capturador ni dibujes ejemplos para v4. Describe en cada escena qué hay que mostrar
-y el padre hace las capturas después, en un navegador aislado y sin sesión.
+Brief v5: 4–7 escenas. Cada escena lleva:
+- headline: título en UNA línea, 30 caracteres como máximo, que nombra lo que se ve
+  o lo que toca en el relato («Una casilla apaga la IA», «Quién lo recibe»). No
+  repite la frase de la voz.
+- chunks: la voz, como siempre.
+- design: OBLIGATORIO. El visual generado de esa escena. Es lo que sale en pantalla
+  salvo que la escena tenga además una captura que se haya podido tomar.
+- visual_data: OPCIONAL. Petición de captura real (abajo). Como máximo en 3 escenas.
+No escribas el campo visual.
 
-Brief v4:
-- 4–7 escenas y TODAS con visual="evidence". Sin metric, comparison, flow, context,
-  question ni parallel: la cifra o la comparación se enseña en la fuente que la publica.
-- headline: título de la escena en UNA línea, 30 caracteres como máximo, que nombra
-  lo que se ve o lo que toca en el relato («Una casilla apaga la IA», «Por qué
-  importa», «Es todo o nada»). No repite la frase de la voz.
-- visual_data lleva siempre:
-  · source_url: la página que se muestra. Debe estar en sources o ser article_url.
+TIPOS DE design (elige el que mejor explica esa frase; textos en español):
+Datos reales, con source obligatorio (<=48, «Anthropic · 22 dic 2026»). Solo cifras,
+fechas y citas que estén en las fuentes del artículo; no redondees ni inventes.
+- stat: {kind,value(<=12, con número: «50 %», «2 GB», «3,00 $»),label(<=44),note?(<=48),source}
+  La cifra de la noticia, enorme. Ideal para abrir.
+- compare: {kind,left:{title(<=18),items[1–3](<=34)},right:{title,items},source}
+  Antes/ahora, gratis/pago, modelo A/modelo B. right es lo nuevo y sale resaltado.
+- bars: {kind,title?(<=34),rows[2–5]:{label(<=22),value(número),display(<=12)},highlight?(índice),source}
+  Precios, límites o resultados comparables en la misma unidad.
+- list: {kind,title?(<=34),rows[2–5]:{label(<=30),state:"yes"|"no"|"soon",note?(<=34)},source}
+  Quién lo recibe y quién no: planes, países, plataformas, requisitos.
+- timeline: {kind,items[2–4]:{when(<=16),what(<=40)},source}  Fechas y plazos.
+- steps: {kind,items[2–4](<=46),source}  Cómo funciona o qué hay que hacer, en orden.
+- quote: {kind,text(20–150),author(<=36),role?(<=40),source}
+  Cita fiel de una fuente (traducida si hace falta), con quién la dice.
+Ejemplos simulados, que el montaje rotula «Ejemplo ilustrativo» (sin source). Sirven
+para ENSEÑAR cómo se usa o qué vería el lector. Deben ser verosímiles y coherentes
+con lo que la fuente describe; no atribuyas a una persona o empresa real palabras que
+no dijo ni inventes cifras dentro del ejemplo.
+- chat: {kind,app(<=18, «ChatGPT», «Kimi»),user(8–90),reply(12–170)}
+  Una petición y la respuesta que daría el producto. Para asistentes y modelos.
+- terminal: {kind,title?(<=24),lines[2–6]: {"cmd":"…"} o {"out":"…"} (<=40 cada una)}
+  Comandos y salida. Para CLIs, APIs y herramientas de desarrollo. Una salida que
+  empieza por ✓ sale en verde y por ✕ en rojo.
+- notify: {kind,app(<=18),items[1–3]:{title(<=30),body?(<=64)}}
+  Avisos que recibiría el usuario: alertas, correos, cambios de precio.
+- toggle: {kind,title(<=30),rows[1–4]:{label(<=26),on:true|false}}
+  Un panel de ajustes; on es el estado FINAL de cada interruptor, que se ve cambiar.
+Reglas: usa al menos dos tipos distintos y ninguno más de dos veces. Varía: una cifra,
+una comparación o lista, y un ejemplo de uso suelen contar bien una noticia. La
+primera escena enseña lo más llamativo (la cifra, el cambio, el ejemplo). Cada design
+debe corresponder a lo que la voz dice en ese momento, no repetir otra escena.
+
+CAPTURA REAL (visual_data, opcional). Úsala cuando la fuente tiene algo que merece
+verse tal cual: la pantalla del producto, un gráfico oficial, la línea exacta que lo
+cambia todo. TÚ NO CAPTURAS: en este entorno el navegador no arranca. Describe qué
+mostrar y el padre lo captura después.
+  · source_url: página citada en sources. Nunca el artículo de Datogedon.
   · credit (<=65): medio y fecha, «Blog de Adobe · 16 dic 2026».
-  · caption (<=60): lo que dice la captura, en español. Se pinta grande bajo ella;
-    si la fuente está en otro idioma es la traducción fiel de la frase resaltada.
-  · quote (opcional, <=60): las palabras originales entre «», tal como aparecen.
-  y UNA de estas formas de mostrarla:
-  · highlight: frase EXACTA de esa página (8–300 caracteres, dentro de un mismo
-    párrafo o elemento de lista, sin cruzar títulos). El padre recorta ese párrafo y
-    resalta la frase. Es la forma normal: úsala en casi todas las escenas.
-  · image_url: URL de una imagen oficial que aparece en esa página (pantalla del
-    producto, gráfico del anuncio). Opcional focus=[x,y,ancho,alto] en fracciones de
-    0 a 1 para acercarse a una zona, solo si conoces la imagen.
-  · scroll_to: frase EXACTA hasta la que baja un recorrido grabado de 8 s por la
-    página. Como máximo en una o dos escenas; va bien al presentar la fuente.
-  No escribas asset, sha256, kind ni clip: los rellena el padre.
-- Copia cada frase literal del HTML público de la página (compruébalo con una
-  descarga o búsqueda; no la traduzcas, resumas ni reconstruyas de memoria). Da igual
-  el espaciado, las comillas tipográficas o las mayúsculas. Si la frase no está, el
-  padre muestra el encabezado de esa página sin resaltar: la escena pierde su prueba.
-- Reparte las escenas entre al menos dos fragmentos distintos; lo ideal es que cada
-  escena enseñe la frase que respalda justo lo que la voz dice en ese momento.
-- La primera escena enseña la prueba más llamativa: la pantalla del producto, la
-  cifra en el anuncio, la línea que lo cambia todo.
-- Prefiere la fuente primaria (el anuncio o la documentación) y páginas que se abren
-  sin iniciar sesión ni muro de pago. Un medio que bloquea navegadores automáticos
-  no se puede capturar: apóyate en él para una escena como mucho.
-- No uses el artículo de Datogedon como captura: lo que prueba el dato es la fuente,
-  no nuestra nota. Si una fuente no se deja copiar, cuenta ese dato con la voz sobre
-  la captura de otra fuente que trate lo mismo.
-Material permitido: capturas y recorridos de páginas citadas, e imágenes oficiales de
-la fuente. No descargues ni uses video de terceros (X, YouTube, TV, agencias,
-tráilers) ni música. Si la única prueba es un clip ajeno, descríbelo en la voz y
-muestra la página que lo recoge.
-El padre monta el video con esas capturas, subtítulos por frases y cierre con el
-enlace a la nota. Si el montaje falla, las mismas escenas salen en tarjetas.
+  · caption (<=60): lo que dice la captura, en español.
+  · quote (opcional, <=60): las palabras originales entre «».
+  y UNA de: highlight (frase EXACTA de esa página, 8–300 caracteres, dentro de un
+  mismo párrafo; cópiala literal del HTML público, sin traducir ni resumir),
+  image_url (imagen oficial que aparece en esa página) o scroll_to (frase EXACTA
+  hasta la que baja un recorrido grabado; solo en una escena).
+  No escribas asset, sha256, kind ni clip.
+Si la frase no está, la página no abre o la captura se repite, esa escena muestra su
+design: por eso el design es obligatorio y debe valer por sí solo.
+No descargues ni uses video de terceros (X, YouTube, TV, agencias, tráilers) ni
+música.
 
-Ejemplo de escena:
-{"headline":"Por qué importa","visual":"evidence","chunks":["Y un fotoperiodista puede tener prohibido usarlas por las normas de su medio."],
- "visual_data":{"source_url":"https://blog.adobe.com/…","credit":"Blog de Adobe · 16 dic 2026",
-  "caption":"«Un fotoperiodista puede necesitar trabajar sin ella»",
-  "highlight":"A photojournalist may need to work without it altogether to meet editorial requirements"}}
+Ejemplo de escenas:
+{"headline":"La mitad del consumo","chunks":["Claude descuenta ahora la mitad de lo que antes costaba cada mensaje."],
+ "design":{"kind":"stat","value":"50 %","label":"menos consumo por mensaje","note":"planes Pro y Max","source":"Centro de ayuda de Claude · 22 dic"}}
+{"headline":"Así se pide","chunks":["Basta con adjuntar el video y preguntar por un momento concreto."],
+ "design":{"kind":"chat","app":"Kimi","user":"¿Qué pasa en el segundo 40 de este video?","reply":"Una persona entra por la izquierda y deja una caja sobre la mesa."},
+ "visual_data":{"source_url":"https://www.kimi.com/en/blog/…","credit":"Blog de Kimi · 22 dic 2026","caption":"Acepta video como entrada","highlight":"accepts video input in the app"}}

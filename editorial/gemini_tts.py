@@ -85,6 +85,12 @@ class GeminiSpeech:
             if not key:raise SpeechError(0,'PAID_KEY_MISSING' if slot=='APIKEY' else 'PRIMARY_KEY_MISSING')
             return request(payload,key)
         slot='APIKEY' if self.primary_exhausted else 'PUBLIC_APIKEY'
+        def generate(slot,ask=generate):
+            for wait in (4,15,None):
+                try:return ask(slot)
+                except SpeechError as error:
+                    if wait is None or slot!='PUBLIC_APIKEY' or error.status not in (500,502,503,504):raise
+                    time.sleep(wait)
         try:response=generate(slot)
         except SpeechError as error:
             if slot!='PUBLIC_APIKEY' or error.status!=429:raise
