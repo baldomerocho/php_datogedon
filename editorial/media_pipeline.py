@@ -3,7 +3,7 @@ from pathlib import Path
 import fcntl
 from runtime import read,write,notify,now,TZ
 
-def news_decision(root,post_id,brief,limit):
+def news_decision(root,post_id,brief,limit,config_state=None):
     """Reserve before rendering. Retries keep the original decision and day."""
     directory=root/'private'
     path=directory/'news-short-decisions.json'
@@ -11,13 +11,15 @@ def news_decision(root,post_id,brief,limit):
     with (directory/'news-short-decisions.lock').open('a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         decisions=read(path,{})
-        if key in decisions:return decisions[key]
+        if key in decisions and decisions[key].get('status') in ('selected','video_skipped'):return decisions[key]
         day=now().astimezone(TZ).date().isoformat()
         reason=brief.get('video_skipped')
         if reason is not None and (not isinstance(reason,str) or not reason.strip()):
             raise ValueError('video_skipped requiere un motivo')
         if type(limit) is not int or limit<0:raise ValueError('Invalid daily news Short limit')
-        if not reason and sum(v['day']==day and v['status']=='selected' for v in decisions.values())>=limit:
+        # A reserved slot whose video never got made does not use up the day.
+        failed={str(k) for k,job in read(Path(config_state).expanduser()/'queue.json',{'jobs':{}})['jobs'].items() if job.get('status')=='failed'} if config_state else set()
+        if not reason and sum(v.get('day')==day and v.get('status')=='selected' and k not in failed for k,v in decisions.items() if k!=key)>=limit:
             reason=f'Cupo diario de {limit} Shorts de noticias cubierto'
         if not reason:
             from video import validate
@@ -57,7 +59,7 @@ def distribute(root,wp,posts,config,cycle,guide=False):
                 brief=read(brief_path,{})
                 if brief.get('post_id')!=post['id'] or brief.get('article_url')!=post['link']:
                     raise ValueError('El brief debe corresponder al artículo publicado')
-                decision=news_decision(root,post['id'],brief,config['video'].get('daily_news_limit',3))
+                decision=news_decision(root,post['id'],brief,config['video'].get('daily_news_limit',3),config['video'].get('state_dir'))
                 if decision['status']=='video_skipped':
                     jobs.append(decision);continue
             if config.get('editorial_policy',{}).get('version',0)>=2:
@@ -66,7 +68,7 @@ def distribute(root,wp,posts,config,cycle,guide=False):
                 if cycle['mode']=='experience' and not guide and brief.get('series_title')!='Experiencias con IA':raise RuntimeError('El corto debe explicar su caso')
             if post.get('featured_media'):post['_video_cover_source']={'source_url':wp.get(f"media/{post['featured_media']}?context=edit")[0]['source_url']}
             jobs.append(render_video(root,post,config['video']))
-        except Exception as error:jobs.append({'post_id':summary['id'],'status':'failed','error':type(error).__name__})
+        except Exception as error:jobs.append({'post_id':summary['id'],'status':'failed','error':type(error).__name__,'error_message':str(error)[:300]})
     report={'video_jobs':[{k:j[k] for k in ['post_id','status','error','error_message','reason'] if k in j} for j in jobs]}
     if any(j.get('status') not in ('ready_for_review','video_skipped') for j in jobs):notify(root,'video_pending','El artículo se publicó, pero su video requiere revisión técnica.')
     if config['video'].get('distribution',{}).get('enabled'):

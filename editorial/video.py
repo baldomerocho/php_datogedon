@@ -9,12 +9,17 @@ def validate_duration(seconds):
 
 def validate_caption(brief):
     prose=re.split(r'https?://|(?<!\w)#\w|\b(?:Fuentes?|Art[ií]culo|Nota completa)\s*:',brief.get('caption',''),maxsplit=1,flags=re.I)[0].strip()
-    question=re.search(r'¿([^¿?]+)\?$',prose)
+    # The question closes the text; a short credits line after it (voice notice, outlet names) does not count as text.
+    question=re.search(r'¿([^¿?]+)\?(?=\s*$|\s*\n[^\n¿?]{0,80}$|\s+Voz sintética\.?\s*$)',prose)
     if not question or len(question[1].split())<3 or re.fullmatch(r'(?:y tú[, ]*)?(?:qué (?:opinas|piensas|te parece)(?: de (?:esto|eso|la noticia|este tema))?|(?:tú )?lo usarías)',question[1].strip(),re.I):
         raise ValueError('El caption debe terminar con una pregunta específica antes de fuentes, URL y hashtags')
     spoken=' '.join(c for scene in brief['scenes'] for c in scene['chunks'])
     if question[1].casefold() in spoken.casefold():
         raise ValueError('La pregunta del caption debe quedar fuera de la narración')
+
+def design_strings(design):
+    from video_mix import strings
+    return list(strings(design)) if design else []
 
 def validate(brief,news=False):
     if brief.get('editorial_policy_version',0)>=2 and brief.get('series_title')=='Experiencias con IA':
@@ -26,18 +31,25 @@ def validate(brief,news=False):
     if brief.get('account')!='@datogedon':raise ValueError('Unexpected target account')
     if not 3<=len(brief.get('scenes',[]))<=8:raise ValueError('Use 3–8 scenes')
     if not brief.get('sources'):raise ValueError('Cited sources required')
+    mixed=brief.get('script_version',1)>=5
     if brief.get('script_version',1)>=2:
         hook=brief['scenes'][0]
         if len(hook.get('chunks',[]))!=1 or len(re.findall(r'\w+',hook['chunks'][0]))>22:raise ValueError('The opening must be one useful sentence of at most 22 words')
-        if hook.get('visual') not in ['comparison','flow','metric','evidence']:raise ValueError('The opening must show the change, mechanism or sourced result')
+        if not mixed and hook.get('visual') not in ['comparison','flow','metric','evidence']:raise ValueError('The opening must show the change, mechanism or sourced result')
     if brief.get('script_version',1)>=3:
         angle=brief.get('editorial',{})
         if any(not isinstance(angle.get(k),str) or not angle[k].strip() for k in ['angle','promise','payoff','source_url']):raise ValueError('Document the hook promise, payoff and source')
         if angle['source_url'] not in brief['sources']:raise ValueError('Hook source must be cited')
-        if not any(s.get('visual')=='evidence' for s in brief['scenes']):raise ValueError('A concrete sourced visual or clearly labeled example is required')
+        if not mixed and not any(s.get('visual')=='evidence' for s in brief['scenes']):raise ValueError('A concrete sourced visual or clearly labeled example is required')
     for key in ['topic_label','date_label','source_label']:
         if not isinstance(brief.get(key),str) or not 1<=len(brief[key])<=70:raise ValueError('Editorial labels required')
+    if mixed:
+        from video_mix import validate_mixed
+        validate_mixed(brief)
     for scene in brief['scenes']:
+        for chunk in scene['chunks']:
+            if not isinstance(chunk,str) or not chunk.strip() or len(chunk)>155:raise ValueError('Short caption chunks required')
+        if mixed:continue
         if scene.get('visual') not in ['parallel','comparison','metric','context','question','flow','evidence']:raise ValueError('Unsupported visual')
         if not scene.get('headline') or len(scene['headline'])>100:raise ValueError('Short headline required')
         if not scene.get('chunks'):raise ValueError('Narration missing')
@@ -51,16 +63,14 @@ def validate(brief,news=False):
             asset(data,brief)
             if data['kind'] not in ['screenshot','source_image','example'] or not isinstance(data['caption'],str) or not 1<=len(data['caption'])<=60:raise ValueError('Describe the sourced image or labeled example')
         if scene['visual']=='flow' and (any(not isinstance(data[k],list) or not 1<=len(data[k])<=2 or any(not isinstance(s,str) or len(s)>26 for s in data[k]) for k in ['from','to']) or len(data['condition'])>40 or len(data['check'])>44):raise ValueError('Flow labels overflow safe areas')
-        for chunk in scene['chunks']:
-            if not isinstance(chunk,str) or not chunk.strip() or len(chunk)>155:raise ValueError('Short caption chunks required')
-    if brief.get('script_version',1)>=4:
+    if 4<=brief.get('script_version',1)<5:
         from video_clips import validate_clips
         validate_clips(brief)
     words=sum(len(re.findall(r'\w+',c)) for scene in brief['scenes'] for c in scene['chunks'])
     if not 40<=words<=300:raise ValueError('Use a focused 40–300 word script')
     if brief.get('script_version',1)>=3 and words>150:raise ValueError('Shorts should explain one idea, not compress the full article')
     if brief.get('script_version',1)>=3 and words<60:raise ValueError('El guion es demasiado corto para contar la noticia: presenta al protagonista, explica por qué importa y cierra con el estado actual')
-    public_text=' '.join([*(c for scene in brief['scenes'] for c in scene['chunks']),*(scene['headline'] for scene in brief['scenes']),*(scene['visual_data'].get(k,'') for scene in brief['scenes'] for k in ['credit','caption']),brief.get('cover_title','')])
+    public_text=' '.join([*(c for scene in brief['scenes'] for c in scene['chunks']),*(scene['headline'] for scene in brief['scenes']),*(str((scene.get('visual_data') or {}).get(k,'')) for scene in brief['scenes'] for k in ['credit','caption']),*(t for scene in brief['scenes'] for t in design_strings(scene.get('design'))),brief.get('cover_title','')])
     if re.search(r'/Users/|/home/|(?:ghp_|sk-proj-|github_pat_)[A-Za-z0-9_-]{20,}',public_text):raise ValueError('Possible private data in video')
     if news or brief.get('series_title')=='Noticias de tecnología' or brief.get('experiment',{}).get('format')=='news':
         hook=brief.get('audience_hook','')
@@ -161,7 +171,10 @@ def render(brief,output,tts_config,branding=None,remotion=None):
         brief['article_cover']=cache_cover(brief['article_cover_source'],EVIDENCE_ROOT.parent,brief['post_id'])
     if brief.get('script_version',1)>=3 and not brief.get('article_cover'):raise ValueError('Published article cover required for the vertical cover')
     # Check every graphic before requesting any paid/free-quota speech chunks.
-    for i,scene in enumerate(brief['scenes']):card(scene,i,len(brief['scenes']),brief,output/f'scene-{i:02}.png')
+    mixed=brief.get('script_version',1)>=5
+    if mixed and not remotion:raise RuntimeError('El corto con escenas generadas necesita el montador de Remotion')
+    for i,scene in enumerate(brief['scenes']):
+        if not mixed:card(scene,i,len(brief['scenes']),brief,output/f'scene-{i:02}.png')
     voice=GeminiSpeech(tts_config);chunks=[];cursor=0;sample_rate=None;audio_parts=[];scenes=[]
     if branding['enabled']:
         if branding['mode']!='news':brand_card(branding,brief,output/'intro.png')
@@ -191,6 +204,7 @@ def render(brief,output,tts_config,branding=None,remotion=None):
             from video_clips import produce
             clips=produce(brief,output,remotion,topic_color(brief))
         except Exception as error:
+            if mixed:raise
             fallback={'error':type(error).__name__,'message':str(error)[-700:]};print('Clips renderer failed, using cards: '+fallback['message'],file=sys.stderr)
     if clips:
         audio_report=clips['audio'];audio_report['news_ident']=ident={'enabled':False};audio_report['list_placements']=placements={'enabled':False,'events':[]}
@@ -247,7 +261,8 @@ def render(brief,output,tts_config,branding=None,remotion=None):
     manifest['captions_style']=CAPTION_STYLE
     manifest['renderer']={'name':'remotion-clips' if clips else 'cards','script_version':brief.get('script_version',1),'fallback':fallback}
     manifest['editorial']=brief.get('editorial');manifest['experiment']=brief.get('experiment')
-    manifest['visual_assets']=[s['visual_data'] for s in brief['scenes'] if s['visual']=='evidence']
+    manifest['visual_assets']=[s['visual_data'] for s in brief['scenes'] if s.get('visual_data') and (mixed or s.get('visual')=='evidence')]
+    if mixed:manifest['generated_scenes']=[{'headline':s['headline'],'kind':s['design']['kind'],'capture_dropped':s.get('capture_dropped',{}).get('reason')} for s in brief['scenes'] if not s.get('visual_data')]
     manifest['cover']={'kind':'vertical_article_cover' if brief.get('article_cover') else 'video_frame','asset':brief.get('article_cover')}
     (output/'tts-usage.json').write_text(json.dumps(voice.report(),ensure_ascii=False,indent=2))
     (output/'manifest.json').write_text(json.dumps(manifest,ensure_ascii=False,indent=2));print(json.dumps(manifest,ensure_ascii=False));return manifest
@@ -276,8 +291,8 @@ def enqueue(root,post,config):
         mode=read(root/'private/cycle-context.json',{}).get('mode')
         brief=validate(read(brief_path),news=mode=='news');digest=hashlib.sha256(brief_path.read_bytes()).hexdigest()
         if brief['post_id']!=post['id'] or brief.get('article_url')!=post['link']:raise ValueError('Brief belongs to a different article')
-    except (ValueError,TypeError,KeyError):
-        queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'InvalidBrief','updated_at':now().isoformat(),'published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
+    except (ValueError,TypeError,KeyError) as error:
+        queue['jobs'][key]={'post_id':post['id'],'status':'failed','error':'InvalidBrief','error_message':str(error)[:300],'updated_at':now().isoformat(),'published':False};store_job(queue_path,key,queue['jobs'][key]);return queue['jobs'][key]
     from video_finish import branding_spec
     from extended_catalog import related_guide
     brief['extended_video']=related_guide(state,brief)

@@ -86,6 +86,7 @@ def materialize(path,config,take=capture):
     from video_evidence import EVIDENCE_ROOT
     brief=json.loads(Path(path).read_text())
     if not isinstance(brief,dict) or brief.get('script_version',1)<4 or not isinstance(brief.get('scenes'),list):return brief
+    if brief.get('script_version',1)>=5:return materialize_mixed(path,brief,config,take)
     cited={*[u for u in brief.get('sources',[]) if isinstance(u,str)],brief.get('article_url')};made={};pages={};changed=False
     for index,scene in enumerate(brief['scenes']):
         data=scene.get('visual_data') if isinstance(scene,dict) else None
@@ -136,6 +137,40 @@ def materialize(path,config,take=capture):
         kept={'requested_'+key:data[key] for key in ('source_url','highlight','image_url','scroll_to') if key in data}
         if 'capture_note' in data:kept['capture_note']=data['capture_note']
         scene['visual_data']={**{k:v for k,v in donor.items() if k not in ('clip','clip_sha256') and not k.startswith('requested_') and k!='capture_note'},**kept};changed=True
+    if changed:
+        temporary=Path(path).with_suffix('.captures.tmp');temporary.write_text(json.dumps(brief,ensure_ascii=False,indent=1));temporary.replace(path)
+    return brief
+
+def materialize_mixed(path,brief,config,take):
+    """script_version 5: a scene shows the capture only if the page gave exactly what was asked for.
+    A missing phrase, a page that does not open or a repeated request leaves the scene to its designed visual."""
+    from video_evidence import EVIDENCE_ROOT
+    from video_mix import MAX_CAPTURES
+    cited={u for u in brief.get('sources',[]) if isinstance(u,str)};seen=set();kept=0;changed=False
+    for index,scene in enumerate(brief['scenes']):
+        data=scene.get('visual_data') if isinstance(scene,dict) else None
+        if data is None:continue
+        if isinstance(data,dict) and data.get('asset'):
+            seen.add(data.get('sha256'));kept+=1;continue
+        changed=True;problem=None;meta=None
+        url=data.get('source_url') if isinstance(data,dict) else None;credit=data.get('credit') if isinstance(data,dict) else None
+        if url not in cited or url==brief.get('article_url') or not isinstance(credit,str) or not 1<=len(credit)<=65 or not isinstance(data.get('caption'),str):problem='La captura debe ser de una fuente citada, con credit y caption'
+        elif kept>=MAX_CAPTURES:problem='Ya hay tres capturas en el corto'
+        else:
+            base=['--url',url,'--credit',credit]
+            if isinstance(data.get('scroll_to'),str):arguments=[*base,'--scroll-to',data['scroll_to']]
+            elif isinstance(data.get('image_url'),str):arguments=[*base,'--image-url',data['image_url'],'--width','1280','--scale','2']
+            elif isinstance(data.get('highlight'),str):arguments=[*base,'--highlight',data['highlight'],'--width','480','--scale','3']
+            else:arguments=None;problem='Falta highlight, image_url o scroll_to'
+            if arguments:
+                meta,problem=take(arguments,EVIDENCE_ROOT/f"{brief.get('post_id')}-scene{index}.png",config,200 if '--scroll-to' in arguments else 120)
+                if meta and meta['sha256'] in seen:meta=None;problem='La misma captura ya se usa en otra escena'
+        if meta:
+            data.update(asset=meta['asset'],sha256=meta['sha256'],kind=meta['kind']);seen.add(meta['sha256']);kept+=1
+            if meta.get('clip'):data.update(clip=meta['clip'],clip_sha256=meta['clip_sha256'])
+        else:
+            scene['capture_dropped']={**({k:data[k] for k in ('source_url','highlight','image_url','scroll_to') if k in data} if isinstance(data,dict) else {}),'reason':str(problem or 'capture failed')[:200]}
+            del scene['visual_data']
     if changed:
         temporary=Path(path).with_suffix('.captures.tmp');temporary.write_text(json.dumps(brief,ensure_ascii=False,indent=1));temporary.replace(path)
     return brief
@@ -245,7 +280,11 @@ def build_props(brief,output,public,prefix,accent):
     starts,pages,spoken=timeline(brief,output)
     end=wav_seconds(output/'narration-mastered.wav');frames=math.ceil((end+TAIL)*30);scenes=[]
     for index,scene in enumerate(brief['scenes']):
-        data=scene['visual_data'];stop=starts[index+1] if index+1<len(starts) else round(end,3)
+        stop=starts[index+1] if index+1<len(starts) else round(end,3)
+        if not scene.get('visual_data'):
+            from video_mix import scene_props
+            scenes.append({'start':starts[index],'end':stop,'title':scene['headline'],**scene_props(scene)});continue
+        data=scene['visual_data']
         base={'start':starts[index],'end':stop,'title':scene['headline'],'center':True,'credit':data['credit']}
         if 'clip' in data:
             name=f'clip-{index}.mp4';shutil.copy(clip_file(data),public/name)
@@ -279,6 +318,7 @@ def produce(brief,output,remotion,accent):
     from video_finish import master,VOICE_ENCODE_FILTER
     project=Path(remotion).expanduser().resolve();cli=project/'node_modules/.bin/remotion'
     if not cli.exists() or not (project/'src/shorts/NewsShortClips.tsx').is_file():raise RuntimeError('El proyecto de Remotion no tiene la composición de noticias con capturas')
+    if brief.get('script_version',1)>=5 and not (project/'src/shorts/DesignScenes.tsx').is_file():raise RuntimeError('El proyecto de Remotion no tiene las escenas generadas')
     audio=master(output/'narration.wav',output/'narration-mastered.wav')
     folder=f"shorts/{brief['post_id']}";public=project/'public'/folder
     shutil.rmtree(public,ignore_errors=True);public.mkdir(parents=True)

@@ -238,7 +238,9 @@ El titular y la evidencia deben leerse en silencio desde el fotograma cero.
 Elige topic_color (rust, php, node, typescript, claude, openai, google, apple,
 microsoft o teal) o deja que el render lo derive del tema. Fondo oscuro neutro.
 Cierra el texto del caption y de cada descripción de destino con una pregunta
-específica del dato mostrado, antes de fuentes, URL o hashtags. Ejemplo:
+específica del dato mostrado, antes de fuentes, URL o hashtags. La pregunta es
+la última frase del texto: el aviso de voz sintética y los créditos van antes de
+ella o en la línea siguiente. Ejemplo:
 «¿Qué otro contador revisarías para detectar un salto de tiempo en Kling?».
 Evita «¿Qué opinas?» y «¿Lo usarías?». Esa pregunta nunca se narra.
 
