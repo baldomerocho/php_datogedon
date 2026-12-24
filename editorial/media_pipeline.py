@@ -11,15 +11,21 @@ def news_decision(root,post_id,brief,limit,config_state=None):
     with (directory/'news-short-decisions.lock').open('a+') as lock:
         fcntl.flock(lock,fcntl.LOCK_EX)
         decisions=read(path,{})
-        if key in decisions and decisions[key].get('status') in ('selected','video_skipped'):return decisions[key]
+        failed={str(k) for k,job in read(Path(config_state).expanduser()/'queue.json',{'jobs':{}})['jobs'].items() if job.get('status')=='failed'} if config_state else set()
+        def taken(day):return sum(v.get('day')==day and v.get('status')=='selected' and k not in failed for k,v in decisions.items() if k!=key)
+        if type(limit) is not int or limit<0:raise ValueError('Invalid daily news Short limit')
+        known=decisions.get(key,{})
+        if known.get('status')=='video_skipped':return known
+        # A failed video gave its slot back: the retry keeps it only while the day still has room.
+        if known.get('status')=='selected' and (key not in failed or taken(known.get('day'))<limit):return known
+        if known.get('status')=='selected':
+            decisions[key]={**known,'status':'video_skipped','reason':f'Cupo diario de {limit} Shorts de noticias cubierto tras un intento fallido'};write(path,decisions);return decisions[key]
         day=now().astimezone(TZ).date().isoformat()
         reason=brief.get('video_skipped')
         if reason is not None and (not isinstance(reason,str) or not reason.strip()):
             raise ValueError('video_skipped requiere un motivo')
-        if type(limit) is not int or limit<0:raise ValueError('Invalid daily news Short limit')
         # A reserved slot whose video never got made does not use up the day.
-        failed={str(k) for k,job in read(Path(config_state).expanduser()/'queue.json',{'jobs':{}})['jobs'].items() if job.get('status')=='failed'} if config_state else set()
-        if not reason and sum(v.get('day')==day and v.get('status')=='selected' and k not in failed for k,v in decisions.items() if k!=key)>=limit:
+        if not reason and taken(day)>=limit:
             reason=f'Cupo diario de {limit} Shorts de noticias cubierto'
         if not reason:
             from video import validate

@@ -67,6 +67,10 @@ def validate_mixed(brief):
         if data.get('kind') not in ('screenshot','source_image') or not text(data.get('caption'),60):raise ValueError('Describe la captura en español (caption)')
         if 'quote' in data and not text(data['quote'],60):raise ValueError('quote: 1–60 caracteres')
         if 'highlight' in data and highlight_boxes(data) is None:raise ValueError('highlight debe ser una frase capturada en esa misma imagen')
+        if 'focus' in data:
+            f=data['focus']
+            if 'highlight' in data or not isinstance(f,list) or len(f)!=4 or any(type(v) not in (int,float) for v in f) or min(f)<0 or f[2]<.05 or f[3]<.05 or f[0]+f[2]>1.001 or f[1]+f[3]>1.001:
+                raise ValueError('focus: [x,y,ancho,alto] en fracciones de 0 a 1, sin highlight')
         if data['sha256'] in captures:raise ValueError('Una misma captura no se repite en dos escenas')
         captures.add(data['sha256'])
         if 'clip' in data:clip_file(data);clips+=1

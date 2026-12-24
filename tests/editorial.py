@@ -603,7 +603,7 @@ class VideoDrafts(unittest.TestCase):
                         'GLM-5.4 abre sus pesos. ¿Qué ingresos cuentan para la revisión del proveedor?\nVoz sintética. Fuente: Z.ai. https://datogedon.com/x/',
                         '¿Qué dato del contador revisarías primero? Voz sintética.\nhttps://datogedon.com/x/']:
             b['caption']=caption;validate_caption(b)
-        for caption in ['Sin pregunta. https://datogedon.com/x/','¿Qué opinas?\nhttps://datogedon.com/x/','¿Qué dato revisarías primero? Después sigue contando otra cosa larga que ya no es una pregunta y ocupa bastante más de una línea de créditos.']:
+        for caption in ['Sin pregunta. https://datogedon.com/x/','¿Qué contador cambió hoy?\nSíguenos para más noticias.','¿Qué opinas?\nhttps://datogedon.com/x/','¿Qué dato revisarías primero? Después sigue contando otra cosa larga que ya no es una pregunta y ocupa bastante más de una línea de créditos.']:
             b['caption']=caption
             with self.assertRaises(ValueError):validate_caption(b)
     def test_failed_video_does_not_use_the_daily_slot(self):
@@ -614,6 +614,9 @@ class VideoDrafts(unittest.TestCase):
             self.assertEqual(news_decision(root,2,b,1,str(state))['status'],'video_skipped')
             write(state/'queue.json',{'jobs':{'1':{'status':'failed'}}})
             self.assertEqual(news_decision(root,3,b,1,str(state))['status'],'selected')
+            # The failed video is retried only while the day still has room for it.
+            self.assertEqual(news_decision(root,1,b,1,str(state))['status'],'video_skipped')
+            self.assertEqual(news_decision(root,1,b,1,str(state))['status'],'video_skipped')
             # A record written in an unknown shape is decided again instead of blocking the article's video.
             decisions=read(root/'private/news-short-decisions.json');decisions['4']={'post_id':4,'day':decisions['3']['day'],'status':'skipped'};write(root/'private/news-short-decisions.json',decisions)
             self.assertEqual(news_decision(root,4,{'video_skipped':'Cupo cubierto'},1,str(state))['status'],'video_skipped')

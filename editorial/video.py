@@ -9,8 +9,8 @@ def validate_duration(seconds):
 
 def validate_caption(brief):
     prose=re.split(r'https?://|(?<!\w)#\w|\b(?:Fuentes?|Art[ií]culo|Nota completa)\s*:',brief.get('caption',''),maxsplit=1,flags=re.I)[0].strip()
-    # The question closes the text; a short credits line after it (voice notice, outlet names) does not count as text.
-    question=re.search(r'¿([^¿?]+)\?(?=\s*$|\s*\n[^\n¿?]{0,80}$|\s+Voz sintética\.?\s*$)',prose)
+    # The question closes the text; after it only the voice notice or a credits label that leads into the link ("Outlet ·") may follow.
+    question=re.search(r'¿([^¿?]+)\?(?=\s*$|(?:\s+Voz sintética\.?)?(?:\s*\n[^\n¿?]{0,80}[·:|—–-])?\s*$)',prose)
     if not question or len(question[1].split())<3 or re.fullmatch(r'(?:y tú[, ]*)?(?:qué (?:opinas|piensas|te parece)(?: de (?:esto|eso|la noticia|este tema))?|(?:tú )?lo usarías)',question[1].strip(),re.I):
         raise ValueError('El caption debe terminar con una pregunta específica antes de fuentes, URL y hashtags')
     spoken=' '.join(c for scene in brief['scenes'] for c in scene['chunks'])
